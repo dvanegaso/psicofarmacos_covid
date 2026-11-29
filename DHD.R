@@ -70,9 +70,9 @@ for (i in 1:length(lista_principio)) {
     ) %>%
     as_tsibble(index = indice, regular = T) %>%
     mutate(
-      pandemia1 = as.logical(fecha > "2020-03-01" & fecha < "2020-08-01"), 
-      pandemia2 = as.logical(fecha > "2020-09-01"), 
-      desabastecimiento = as.logical(fecha > "2023-02-01" & fecha < "2023-12-01"),
+      pandemia1 = as.numeric(as.logical(fecha > "2020-02-01" & fecha < "2020-09-01")), 
+      pandemia2 = as.numeric(as.logical(fecha > "2020-08-01")), 
+      desabastecimiento = as.numeric(as.logical(fecha > "2023-02-01" & fecha < "2023-12-01")),
     )
   
   # control de datos faltantes
@@ -82,7 +82,7 @@ for (i in 1:length(lista_principio)) {
     
     princ_temp = princ_temp %>% fill_gaps()
   }
-  
+  ts.plot(princ_temp[,2], main = lista_principio[i])
   principio[[i]] = princ_temp 
 }
 
@@ -113,17 +113,25 @@ imputar_spline <- function(d, inicio = as.Date("2017-01-01")) {
   d
 }
 
+# guardado de datos NA
+
+diazepam_faltantes = which(is.na(principio$diazepam$DHDt))
+vortioxetine_faltantes = which(is.na(principio$vortioxetine$DHDt))
+
+# adicion de terminos faltantes
+principio$diazepam = imputar_spline(principio$diazepam)
+principio$vortioxetine = imputar_spline(principio$vortioxetine)
+
 # diazepam: imputacion por nulidad
 
-principio$diazepam <- imputar_spline(principio$diazepam)
+principio$diazepam[diazepam_faltantes,"DHDt"] = min(principio$diazepam[,c("DHDt")], na.rm = T) / 2 # este solamente considera venta institucional
+principio$vortioxetine[vortioxetine_faltantes,c("DHDt", "DHDi", "DHDc")] = min(principio$diazepam[,c("DHDt", "DHDi", "DHDc")], na.rm = T) / 2
 
-principio$diazepam[92,2] = principio$diazepam[93,2]
+# vortiozetine: imputacion por nulidad
 
-# vortiozetine: imputacion por delecion
-
-principio$vortioxetine <- imputar_spline(principio$vortioxetine)
 
 
 save(principio, file = "Lista Principios DHD.RData")
+
 
 rm(list = ls())

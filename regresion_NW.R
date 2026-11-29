@@ -27,8 +27,7 @@ setwd(dirname(rstudioapi::getSourceEditorContext()$path))
 
 load("Lista Principios DHD.RData")
 
-lista_principio = read.csv("salidas/base_DHD_final.csv")
-lista_principio = names(table(lista_principio$principioactivo))
+lista_principio = names(principio)
 
 ############################################################
 ######################## PARAMETROS ########################
@@ -106,7 +105,7 @@ for (i in 1:length(lista_principio)) {
   
   dat = as.data.frame(principio[[i]])
   dat = dat[order(dat$indice), ]
-  dat = dat[1:72,]
+  #dat = dat[1:72,]
   
   # estacionalidad por terminos de fourier (reemplaza factor(mes))
   fourier.tmp = terminos_fourier(dat$indice, K_fourier)
@@ -119,14 +118,14 @@ for (i in 1:length(lista_principio)) {
     "+ I(pmax(indice - 45, 0))" # mes 45 (septiembre de 2020 si indice 1 = enero de 2017)
   ))
   
-  modelo.tmp = lm(fml.tmp, data = dat[1:72,], na.action = na.omit)
+  modelo.tmp = lm(fml.tmp, data = dat)
   
   tmp.res = as.numeric(residuals(modelo.tmp))
   
   # graficación
   layout(matrix(c(1, 1, 1, 1, 2, 3, 4,5), nrow = 2, byrow = TRUE))
   glmtoolbox::envelope(modelo.tmp)
-  ts.plot(dat[,c(1:3)])
+  ts.plot(dat[,c(2:4)])
   acf(tmp.res, main = "");
   pacf(tmp.res, main = lista_principio[i]);
   plot(tmp.res, main = "")
