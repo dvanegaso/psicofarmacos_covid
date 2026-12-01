@@ -3,20 +3,28 @@
 rm(list = ls())
 
 library(dplyr)
-library(readr)
 library(forecast)
 library(ggplot2)
 
 #
+# v0.3: el script solo muestra los graficos diagnosticos (R base, 6 paneles) con la bateria de pruebas
+#       (Ljung-Box 12 y 24, McLeod-Li, ARCH-LM, F de varianza por tercios, KPSS, ADF, media cero y
+#       raices AR/MA); p-valor del efecto observado frente al contrafactual a 6, 12 y 24 meses con un
+#       grafico por horizonte (se guardan, no se muestran); modelos y tablas en
+#       salidas/modelos_contrafactual_autoarima.RData; los graficos observado vs contrafactual pasan a
+#       comparacion_predicciones.R
+# v0.2: graficos para tesis y graficos diagnosticos guardados
 # v0.1: contrafactual con auto.arima (candidatos Fourier y SARIMA), validacion por origen movil,
-#       resumen del efecto a 6, 12 y 24 meses desde T1 y graficos observado vs contrafactual
+#       resumen del efecto a 6, 12 y 24 meses desde T1
 
-setwd(dirname(rstudioapi::getSourceEditorContext()$path))
+# directorio del script en RStudio (desde Rscript se usa el directorio actual)
+if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
+  setwd(dirname(rstudioapi::getSourceEditorContext()$path))
+source("funciones_comunes.R")
 
 load("Lista Principios DHD.RData")
 
-lista_principio = read.csv("salidas/base_DHD_final.csv")
-lista_principio = names(table(lista_principio$principioactivo))
+lista_principio = names(principio)
 
 ############################################################
 ######################## PARAMETROS ########################
@@ -24,7 +32,6 @@ lista_principio = names(table(lista_principio$principioactivo))
 
 T_pre      = 38   # ultimo mes del ajuste (febrero de 2020, indice 1 = enero de 2017); marzo de 2020 queda fuera
 T1         = 40   # primer mes completo de aislamiento obligatorio (abril de 2020)
-T2         = 46   # primer mes de pandemia2 (octubre de 2020), solo para el grafico
 T_fin      = 72   # ultimo mes del contrafactual (diciembre de 2022); hasta 108 si se amplia
 K_fourier  = 3    # armonicos de fourier para la estacionalidad anual (2K parametros; K <= 6)
 h_reporte  = c(6, 12, 24)  # meses desde T1; T1 cuenta como mes 1
@@ -33,37 +40,26 @@ h_val      = 6    # horizonte (meses) de cada pronostico en la validacion
 nivel_ic   = 0.95
 candidatos = c("fourier", "sarima")  # fourier: xreg + errores ARMA; sarima: D = 1
 
+dir_diagnostico = "graficos diagnostico contrafactual"
+dir_signif      = "graficos significancia contrafactual"
+archivo_modelos = "salidas/modelos_contrafactual_autoarima.RData"
+formatos        = c("png")  # c("png", "pdf") guarda tambien vectorial para LaTeX
+dpi_fig         = 300
+
+dir.create("salidas",       showWarnings = FALSE)
+dir.create(dir_diagnostico, showWarnings = FALSE)
+dir.create(dir_signif,      showWarnings = FALSE)
+
 ############################################################
 ######################## FUNCIONES #########################
 ############################################################
-
-# terminos de fourier de periodo 12 a partir del indice mensual
-terminos_fourier = function(indice, K, periodo = 12) {
-  
-  stopifnot(K >= 1, K <= periodo / 2)
-  
-  S = lapply(1:K, function(k) {
-    arg = 2 * pi * k * indice / periodo
-    if (2 * k == periodo) {
-      # en el armonico k = periodo/2 el seno es nulo: solo se usa el coseno
-      out = cbind(cos(arg))
-      colnames(out) = paste0("cos", k)
-    } else {
-      out = cbind(sin(arg), cos(arg))
-      colnames(out) = paste0(c("sen", "cos"), k)
-    }
-    out
-  })
-  
-  do.call(cbind, S)
-}
 
 # serie mensual en escala log desde enero de 2017
 serie_log = function(x) ts(as.numeric(x), start = c(2017, 1), frequency = 12)
 
 # ajusta un candidato a la serie previa y (en escala log)
 ajusta_candidato = function(y, indice, tipo) {
-  
+
   if (tipo == "fourier") {
     auto.arima(y, xreg = terminos_fourier(indice, K_fourier), seasonal = FALSE,
                max.p = 2, max.q = 2, stepwise = FALSE, approximation = FALSE)
@@ -76,7 +72,7 @@ ajusta_candidato = function(y, indice, tipo) {
 
 # pronostico del candidato para los meses indice_nuevo
 pronostica_candidato = function(modelo, tipo, indice_nuevo, nivel) {
-  
+
   if (tipo == "fourier") {
     forecast(modelo, h = length(indice_nuevo), level = 100 * nivel,
              xreg = terminos_fourier(indice_nuevo, K_fourier))
@@ -87,7 +83,7 @@ pronostica_candidato = function(modelo, tipo, indice_nuevo, nivel) {
 
 # validacion por origen movil: ajusta con 1:o, pronostica h meses y mide el error en escala log
 valida_candidato = function(y, tipo, origenes, h) {
-  
+
   errores = lapply(origenes, function(o) {
     y_o = serie_log(y[1:o])
     m   = tryCatch(ajusta_candidato(y_o, 1:o, tipo), error = function(e) NULL)
@@ -95,89 +91,67 @@ valida_candidato = function(y, tipo, origenes, h) {
     f = pronostica_candidato(m, tipo, (o + 1):(o + h), nivel_ic)
     as.numeric(y[(o + 1):(o + h)]) - as.numeric(f$mean)
   })
-  
+
   E = do.call(rbind, errores)
   c(RMSE = sqrt(mean(E^2, na.rm = TRUE)), MAE = mean(abs(E), na.rm = TRUE))
-}
-
-# orden ARIMA como texto
-orden_arima = function(m) {
-  a = m$arma # p, q, P, Q, periodo, d, D
-  sprintf("(%d,%d,%d)(%d,%d,%d)[%d]", a[1], a[6], a[2], a[3], a[7], a[4], a[5])
-}
-
-# grafico observado vs contrafactual
-grafico_cf = function(dat, cf, titulo) {
-  ggplot() +
-    geom_ribbon(data = cf, aes(x = fecha, ymin = li, ymax = ls), fill = "firebrick", alpha = 0.2) +
-    geom_line(data = cf, aes(x = fecha, y = contrafactual), colour = "firebrick", linetype = "dashed") +
-    geom_line(data = dat, aes(x = fecha, y = DHDt)) +
-    geom_vline(xintercept = dat$fecha[T1], linetype = "dotted") +
-    geom_vline(xintercept = dat$fecha[T2], linetype = "dotted") +
-    labs(title = titulo, x = NULL, y = "DHD",
-         caption = "Negro: observado. Rojo: contrafactual con IC. Lineas: T1 y T2.") +
-    theme_minimal()
 }
 
 ############################################################
 ######################## MODELAMIENTO ######################
 ############################################################
 
-modelo_cf  = list()
-contrafact = list()
-validacion = list()
-resumen_h  = list()
-info_modelo = list()
+modelo_cf   = vector("list", length(lista_principio))
+candidato   = setNames(character(length(lista_principio)), lista_principio)
+contrafact  = vector("list", length(lista_principio))
+validacion  = vector("list", length(lista_principio))
+resumen_h   = vector("list", length(lista_principio))
+info_modelo = vector("list", length(lista_principio))
+datos       = vector("list", length(lista_principio))
+diagnostico = vector("list", length(lista_principio))
+
+z_ic = qnorm(1 - (1 - nivel_ic) / 2)
 
 for (i in 1:length(lista_principio)) {
-  
-  cat(i, ":", lista_principio[i], "...\n")
-  
+
+  p = lista_principio[i]
+  cat(i, ":", p, "...\n")
+
   dat = as.data.frame(principio[[i]])
   dat = dat[order(dat$indice), ]
-  stopifnot(nrow(dat) >= T_fin)
-  dat = dat[1:T_fin, ]
   dat$fecha = as.Date(dat$fecha)
-  
+  stopifnot(nrow(dat) >= T_fin)
+  datos[[i]] = dat   # se guarda completa; el contrafactual usa 1:T_fin
+
   y_pre = serie_log(log(dat$DHDt[1:T_pre]))
-  
+
   # validacion por origen movil dentro del periodo previo
   origenes = origen_min:(T_pre - h_val)
-  val = sapply(candidatos, function(tp) valida_candidato(y_pre, tp, origenes, h_val))
+  val   = sapply(candidatos, function(tp) valida_candidato(y_pre, tp, origenes, h_val))
   mejor = candidatos[which.min(val["RMSE", ])]
-  
-  validacion[[i]] = data.frame(principio = lista_principio[i],
-                               candidato = candidatos,
-                               t(val),
-                               elegido   = candidatos == mejor,
-                               row.names = NULL)
-  
+  candidato[i] = mejor
+
+  validacion[[i]] = data.frame(principio = p, candidato = candidatos, t(val),
+                               elegido = candidatos == mejor, row.names = NULL)
+
   # ajuste final del candidato elegido con todo el periodo previo
-  modelo.tmp = ajusta_candidato(y_pre, 1:T_pre, mejor)
-  tmp.res    = as.numeric(residuals(modelo.tmp))
-  
-  # graficacion
-  layout(matrix(c(1, 1, 1, 1, 2, 3, 4, 5), nrow = 2, byrow = TRUE))
-  qqnorm(tmp.res, main = paste(lista_principio[i], "-", mejor)); qqline(tmp.res)
-  ts.plot(cbind(as.numeric(y_pre), as.numeric(fitted(modelo.tmp))), col = c("black", "firebrick"))
-  acf(tmp.res, main = "")
-  pacf(tmp.res, main = lista_principio[i])
-  plot(tmp.res, type = "l", main = "")
-  layout(1)
-  
-  lb = Box.test(tmp.res, lag = 12, type = "Ljung-Box", fitdf = sum(modelo.tmp$arma[1:4]))
-  
-  cat("--------------------------------------------------------------\n",
-      "Validacion (escala log):\n")
+  m   = ajusta_candidato(y_pre, 1:T_pre, mejor)
+  res = as.numeric(residuals(m))
+  tit = paste(p, "-", mejor, orden_arima(m))
+
+  cat("Validacion por origen movil (escala log):\n")
   print(round(val, 4))
-  cat("Elegido:", mejor, orden_arima(modelo.tmp), "\n",
-      "Lyung-Bx:", lb$p.value, "\n",
-      "--------------------------------------------------------------\n")
-  
+
+  grafico_diagnostico(res, tit, ruta = file.path(dir_diagnostico, paste0(nombre_archivo(p), ".png")),
+                      ajustados = fitted(m), fitdf = sum(m$arma[1:4]))
+
+  pr = pruebas_arima(m)
+  imprime_pruebas(pr, tit, res)
+  diagnostico[[i]] = cbind(principio = p, modelo = mejor, pr)
+
   # contrafactual: pronostico del modelo previo sobre los meses posteriores
   idx_f = (T_pre + 1):T_fin
-  f     = pronostica_candidato(modelo.tmp, mejor, idx_f, nivel_ic)
-  
+  f     = pronostica_candidato(m, mejor, idx_f, nivel_ic)
+
   # exp() de la media en log es una mediana, no una media; la diferencia es pequena
   cf = data.frame(indice        = idx_f,
                   fecha         = dat$fecha[idx_f],
@@ -185,7 +159,7 @@ for (i in 1:length(lista_principio)) {
                   contrafactual = exp(as.numeric(f$mean)),
                   li            = exp(as.numeric(f$lower[, 1])),
                   ls            = exp(as.numeric(f$upper[, 1])))
-  
+
   # el observado se toma como fijo: el IC del efecto viene del IC del contrafactual
   cf$efecto    = cf$observado - cf$contrafactual
   cf$efecto_li = cf$observado - cf$ls
@@ -193,32 +167,31 @@ for (i in 1:length(lista_principio)) {
   cf$razon     = cf$observado / cf$contrafactual
   cf$razon_li  = cf$observado / cf$ls
   cf$razon_ls  = cf$observado / cf$li
-  
-  contrafact[[i]] = cbind(principio = lista_principio[i], cf)
-  
+  cf$cambio_pct    = 100 * (cf$razon    - 1)
+  cf$cambio_pct_li = 100 * (cf$razon_li - 1)
+  cf$cambio_pct_ls = 100 * (cf$razon_ls - 1)
+
+  # significancia del efecto: z = (log observado - media del pronostico) / error del pronostico
+  se_f       = (log(cf$ls) - as.numeric(f$mean)) / z_ic
+  cf$z       = (log(cf$observado) - as.numeric(f$mean)) / se_f
+  cf$p_valor = 2 * pnorm(-abs(cf$z))
+  cf$signif  = estrellas(cf$p_valor)
+
+  contrafact[[i]] = cbind(principio = p, cf)
+
   # efecto a h meses desde T1 (T1 cuenta como mes 1)
-  resumen_h[[i]] = bind_rows(lapply(h_reporte, function(h) {
-    fila = cf[cf$indice == T1 + h - 1, c("observado", "contrafactual", "efecto", "efecto_li",
-                                         "efecto_ls", "razon", "razon_li", "razon_ls")]
-    cbind(principio = lista_principio[i], meses_desde_T1 = h, fila)
-  }))
-  
-  info_modelo[[i]] = data.frame(principio = lista_principio[i],
-                                candidato = mejor,
-                                orden     = orden_arima(modelo.tmp),
-                                aicc      = modelo.tmp$aicc,
-                                rmse_val  = min(val["RMSE", ]),
-                                lb_p      = lb$p.value)
-  
-  modelo_cf[[i]] = modelo.tmp
+  resumen_h[[i]] = cbind(principio = p, meses_desde_T1 = h_reporte,
+                         cf[match(T1 + h_reporte - 1, cf$indice), ])
+
+  lb = Box.test(res, lag = 12, type = "Ljung-Box", fitdf = sum(m$arma[1:4]))
+  info_modelo[[i]] = data.frame(principio = p, candidato = mejor, orden = orden_arima(m),
+                                aicc = m$aicc, rmse_val = min(val["RMSE", ]), lb_p = lb$p.value)
+
+  modelo_cf[[i]] = m
 }
 
-names(modelo_cf)  = lista_principio
-names(contrafact) = lista_principio
-names(validacion) = lista_principio
-names(resumen_h)  = lista_principio
-
-layout(1)
+names(modelo_cf) = names(contrafact) = names(validacion) = names(resumen_h) = lista_principio
+names(info_modelo) = names(datos) = names(diagnostico) = lista_principio
 
 ############################################################
 ######################## RESUMENES #########################
@@ -228,32 +201,44 @@ validacion_df  = bind_rows(validacion)
 contrafact_df  = bind_rows(contrafact)
 resumen_h_df   = bind_rows(resumen_h)
 info_modelo_df = bind_rows(info_modelo)
+diagnostico_cf = bind_rows(diagnostico)
 
 print(info_modelo_df)
-print(resumen_h_df)
+print(resumen_h_df %>% select(principio, meses_desde_T1, cambio_pct, cambio_pct_li, cambio_pct_ls,
+                              p_valor, signif), digits = 3)
 
 write.csv(validacion_df,  "salidas/contrafactual_validacion.csv",  row.names = FALSE)
 write.csv(contrafact_df,  "salidas/contrafactual_series.csv",      row.names = FALSE)
 write.csv(resumen_h_df,   "salidas/contrafactual_resumen_h.csv",   row.names = FALSE)
 write.csv(info_modelo_df, "salidas/contrafactual_modelos.csv",     row.names = FALSE)
+write.csv(diagnostico_cf, "salidas/contrafactual_diagnostico.csv", row.names = FALSE)
 
-############################################################
-######################## GRAFICOS ##########################
-############################################################
-
-dir.create("graficos contrafactual", showWarnings = FALSE)
-
-graficos_cf = lapply(1:length(lista_principio), function(i) {
-  
-  dat = as.data.frame(principio[[i]])
-  dat = dat[order(dat$indice), ][1:T_fin, ]
-  dat$fecha = as.Date(dat$fecha)
-  
-  grafico_cf(dat, contrafact[[i]], lista_principio[i])
-})
-names(graficos_cf) = lista_principio
-
-for (g in lista_principio) {
-  ggsave(filename = paste0("graficos contrafactual/", g, ".png"),
-         plot = graficos_cf[[g]], width = 8, height = 4.5)
+# un grafico por horizonte: razon observado / contrafactual con su p-valor (se guardan; no se muestran)
+graficos_signif = list()
+for (h in h_reporte) {
+  df = resumen_h_df[resumen_h_df$meses_desde_T1 == h, ]
+  df$signif        = estrellas(df$p_valor)
+  df$significativo = factor(ifelse(!is.na(df$p_valor) & df$p_valor < 0.05, "Si", "No"),
+                            levels = c("No", "Si"))
+  df$li = df$razon_li; df$ls = df$razon_ls
+  g = grafico_signif(df, paste("Efecto a", h, "meses desde T1"),
+                     paste0("Observado frente al contrafactual auto.arima (", format(df$fecha[1], "%B de %Y"), ")"),
+                     eje_x = "Razon observado / contrafactual con IC 95% (escala log)",
+                     orden = lista_principio)
+  graficos_signif[[paste(h)]] = g
+  guarda_gg(g, paste("efecto a", h, "meses"), dir_signif, ancho = 8,
+            alto = 0.35 * length(lista_principio) + 2)
 }
+
+############################################################
+######################## GUARDADO ##########################
+############################################################
+
+parametros_cf = list(metodo = "Contrafactual auto.arima",
+                     T_pre = T_pre, T1 = T1, T_fin = T_fin, K_fourier = K_fourier,
+                     h_reporte = h_reporte, nivel_ic = nivel_ic, candidatos = candidatos)
+
+save(modelo_cf, candidato, datos, validacion_df, contrafact_df, resumen_h_df, info_modelo_df,
+     diagnostico_cf, parametros_cf, lista_principio, file = archivo_modelos)
+
+cat("Modelos guardados en", archivo_modelos, "\n")

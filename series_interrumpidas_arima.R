@@ -3,309 +3,240 @@
 rm(list = ls())
 
 library(dplyr)
-library(readr)
 library(forecast)
 library(ggplot2)
 
 #
-# v0.1: ARIMA con intervencion (pulso, bloque, escalon y rampa) con errores ARMA via auto.arima;
-#       validacion con ventana ampliada e indicadora de desabastecimiento; graficos tipo forest
+# v0.3: el script solo muestra los graficos diagnosticos (R base, 6 paneles) con la bateria de pruebas;
+#       significancia de cada evento de intervencion (pulso, fases de pandemia, rampa, desabastecimiento)
+#       con un grafico por evento y por modelo (se guardan, no se muestran); pruebas agregadas: Ljung-Box
+#       12 y 24, McLeod-Li, ARCH-LM, F de varianza por tercios, KPSS, ADF, media cero y raices AR/MA;
+#       modelos, xreg y tablas en salidas/modelos_arima_intervencion.RData; los graficos de ajuste,
+#       contrafactual y proyeccion pasan a comparacion_predicciones.R; "validacion" pasa a llamarse
+#       "serie completa"
+# v0.2: graficos para tesis y graficos diagnosticos guardados; tendencia lineal en el modelo
+# v0.1: ARIMA con intervencion (pulso, bloque, escalon y rampa) con errores ARMA via auto.arima
 
-setwd(dirname(rstudioapi::getSourceEditorContext()$path))
+# directorio del script en RStudio (desde Rscript se usa el directorio actual)
+if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
+  setwd(dirname(rstudioapi::getSourceEditorContext()$path))
+source("funciones_comunes.R")
 
 load("Lista Principios DHD.RData")
 
-lista_principio = read.csv("salidas/base_DHD_final.csv")
-lista_principio = names(table(lista_principio$principioactivo))
+lista_principio = names(principio)
 
 ############################################################
 ######################## PARAMETROS ########################
 ############################################################
 
 K_fourier = 3     # armonicos de fourier para la estacionalidad anual (2K parametros; K <= 6)
-n_base    = 72    # ventana principal: enero de 2017 a diciembre de 2022
-n_val     = 108   # ventana de validacion: hasta diciembre de 2025 (incluye desabastecimiento)
+n_base    = 72    # modelo base: enero de 2017 a diciembre de 2022
+n_val     = 108   # serie completa: hasta diciembre de 2025 (incluye desabastecimiento)
+n_min_completa = 84  # la serie completa necesita datos al menos hasta diciembre de 2023
 T_pulso   = 39    # marzo de 2020 (acaparamiento); NULL elimina el pulso
 T_rampa   = 45    # igual que regresion_NW.R: pmax(indice - 45, 0), positiva desde octubre de 2020
 nivel_ic  = 0.95
-estacionalidad = "fourier"  # "fourier" (xreg + errores ARMA) o "sarima" (D = 1)
+estacionalidad    = "fourier"  # "fourier" (xreg + errores ARMA) o "sarima" (D = 1)
+incluir_tendencia = TRUE       # tendencia lineal como en regresion_NW.R
 
-covariables = c("pulso_marzo", "pandemia1", "pandemia2", "rampa", "desabastecimiento")
-if (is.null(T_pulso)) covariables = setdiff(covariables, "pulso_marzo")
+dir_diagnostico = "graficos diagnostico ARIMA intervencion"
+dir_signif      = "graficos significancia ARIMA intervencion"
+archivo_modelos = "salidas/modelos_arima_intervencion.RData"
+formatos        = c("png")  # c("png", "pdf") guarda tambien vectorial para LaTeX
+dpi_fig         = 300
+
+eventos_base     = c("pulso_marzo", "pandemia1", "pandemia2", "rampa")
+if (is.null(T_pulso)) eventos_base = setdiff(eventos_base, "pulso_marzo")
+eventos_completa = c(eventos_base, "desabastecimiento")
+
+titulos = c(pulso_marzo       = "Pulso marzo de 2020 (acaparamiento)",
+            pandemia1         = "Pandemia (fase 1)",
+            pandemia2         = "Pandemia (fase 2)",
+            rampa             = "Cambio de pendiente desde el mes 45 (razon mensual)",
+            desabastecimiento = "Desabastecimiento")
+
+etiqueta_modelo = c(base     = "Modelo base (enero de 2017 a diciembre de 2022)",
+                    completa = "Serie completa (enero de 2017 a diciembre de 2025)")
+
+dir.create("salidas",       showWarnings = FALSE)
+dir.create(dir_diagnostico, showWarnings = FALSE)
+dir.create(dir_signif,      showWarnings = FALSE)
 
 ############################################################
 ######################## FUNCIONES #########################
 ############################################################
-
-# terminos de fourier de periodo 12 a partir del indice mensual
-terminos_fourier = function(indice, K, periodo = 12) {
-  
-  stopifnot(K >= 1, K <= periodo / 2)
-  
-  S = lapply(1:K, function(k) {
-    arg = 2 * pi * k * indice / periodo
-    if (2 * k == periodo) {
-      # en el armonico k = periodo/2 el seno es nulo: solo se usa el coseno
-      out = cbind(cos(arg))
-      colnames(out) = paste0("cos", k)
-    } else {
-      out = cbind(sin(arg), cos(arg))
-      colnames(out) = paste0(c("sen", "cos"), k)
-    }
-    out
-  })
-  
-  do.call(cbind, S)
-}
 
 # regresores de intervencion
 #   pulso_marzo       : pulso en T_pulso
 #   pandemia1         : bloque transitorio (abril a septiembre de 2020 segun la base)
 #   pandemia2         : escalon desde octubre de 2020
 #   rampa             : cambio de pendiente desde T_rampa
-#   desabastecimiento : bloque (marzo a noviembre de 2023), solo en la validacion
+#   desabastecimiento : bloque (marzo a noviembre de 2023), solo en la serie completa
 regresores = function(dat, desabastecimiento = FALSE) {
-  
+
   X = cbind(pandemia1 = as.numeric(dat$pandemia1),
             pandemia2 = as.numeric(dat$pandemia2),
             rampa     = pmax(dat$indice - T_rampa, 0))
-  
+
   if (!is.null(T_pulso)) X = cbind(pulso_marzo = as.numeric(dat$indice == T_pulso), X)
   if (desabastecimiento) X = cbind(X, desabastecimiento = as.numeric(dat$desabastecimiento))
-  
+
   X
 }
 
+# matriz xreg completa del modelo: intervenciones, tendencia y estacionalidad
+xreg_modelo = function(dat, X) {
+
+  out = X
+  if (incluir_tendencia)           out = cbind(out, tendencia = dat$indice)
+  if (estacionalidad == "fourier") out = cbind(out, terminos_fourier(dat$indice, K_fourier))
+
+  out
+}
+
 # log(DHDt) con errores ARMA y regresores de intervencion
-ajusta_its = function(dat, X, estacionalidad) {
-  
+ajusta_its = function(dat, xr) {
+
   y = ts(log(dat$DHDt), start = c(2017, 1), frequency = 12)
-  
+
+  # con tendencia en xreg la deriva de auto.arima seria redundante
   if (estacionalidad == "fourier") {
-    auto.arima(y, xreg = cbind(X, terminos_fourier(dat$indice, K_fourier)), seasonal = FALSE,
+    auto.arima(y, xreg = xr, seasonal = FALSE, allowdrift = !incluir_tendencia,
                max.p = 2, max.q = 2, stepwise = FALSE, approximation = FALSE)
   } else {
-    auto.arima(y, xreg = X, seasonal = TRUE, D = 1,
+    auto.arima(y, xreg = xr, seasonal = TRUE, D = 1, allowdrift = !incluir_tendencia,
                max.p = 2, max.q = 2, max.P = 1, max.Q = 1,
                stepwise = FALSE, approximation = FALSE)
   }
 }
 
-# coeficientes (escala log) con IC bajo normalidad asintotica
-coef_arima = function(modelo, nivel = 0.95) {
-  
-  est = coef(modelo)
-  se  = sqrt(diag(modelo$var.coef))
-  z   = qnorm(1 - (1 - nivel) / 2)
-  
-  out = data.frame(est - z * se, est, est + z * se,
-                   row.names = names(est), check.names = FALSE)
-  colnames(out) = c(paste0(100 * (1 - nivel) / 2, "%"), "estimacion",
-                    paste0(100 * (1 + nivel) / 2, "%"))
-  
-  out
-}
+# ajusta, muestra/guarda el diagnostico e imprime las pruebas
+ajusta_y_diagnostica = function(dat, desab, nombre, archivo) {
 
-# tabla con error estandar, z y p-valor (escala log)
-prueba_arima = function(modelo) {
-  
-  est = coef(modelo)
-  se  = sqrt(diag(modelo$var.coef))
-  z   = est / se
-  
-  data.frame(estimacion = est, error_est = se, z = z, p_valor = 2 * pnorm(-abs(z)),
-             row.names = names(est))
-}
+  xr  = xreg_modelo(dat, regresores(dat, desabastecimiento = desab))
+  m   = ajusta_its(dat, xr)
+  res = as.numeric(residuals(m))
+  tit = paste(nombre, orden_arima(m))
 
-# orden ARIMA como texto
-orden_arima = function(m) {
-  a = m$arma # p, q, P, Q, periodo, d, D
-  sprintf("(%d,%d,%d)(%d,%d,%d)[%d]", a[1], a[6], a[2], a[3], a[7], a[4], a[5])
-}
+  grafico_diagnostico(res, tit, ruta = file.path(dir_diagnostico, archivo),
+                      ajustados = fitted(m), fitdf = sum(m$arma[1:4]))
 
-# graficos y pruebas de los residuales
-diagnostico = function(modelo, nombre) {
-  
-  tmp.res = as.numeric(residuals(modelo))
-  
-  layout(matrix(c(1, 1, 1, 1, 2, 3, 4, 5), nrow = 2, byrow = TRUE))
-  qqnorm(tmp.res, main = nombre); qqline(tmp.res)
-  ts.plot(cbind(as.numeric(modelo$x), as.numeric(fitted(modelo))), col = c("black", "firebrick"))
-  acf(tmp.res, main = "", na.action = na.pass)
-  pacf(tmp.res, main = nombre, na.action = na.pass)
-  plot(tmp.res, type = "l", main = "")
-  layout(1)
-  
-  cat("--------------------------------------------------------------\n",
-      nombre, orden_arima(modelo), "\n",
-      "Pruebas de Normalidad de Residuales:\n",
-      "Shapiro:", shapiro.test(tmp.res)$p, "\n",
-      "anderso:", nortest::ad.test(tmp.res)$p, "\n",
-      "lillief:", nortest::lillie.test(tmp.res)$p, "\n",
-      "JrqBera:", tseries::jarque.bera.test(tmp.res)[3]$p.value, "\n",
-      "Pruebas de Autocorrelación de Residuales:\n",
-      "Lyug-Bx:", Box.test(tmp.res, lag = 12, type = "Ljung-Box",
-                           fitdf = sum(modelo$arma[1:4]))$p.value, "\n",
-      "Momentos de los Residuales:\n",
-      "Asimetría:", moments::skewness(tmp.res), "\n",
-      "Kurtosis :", moments::kurtosis(tmp.res), "\n",
-      "--------------------------------------------------------------\n")
+  pr = pruebas_arima(m)
+  imprime_pruebas(pr, tit, res)
+
+  list(modelo = m, xreg = xr, pruebas = pr)
 }
 
 ############################################################
 ######################## MODELAMIENTO ######################
 ############################################################
 
-modelo_base = vector("list", length(lista_principio))
-modelo_val  = vector("list", length(lista_principio))
+modelo_base     = vector("list", length(lista_principio))
+modelo_completa = vector("list", length(lista_principio))
+datos           = vector("list", length(lista_principio))
+xreg_base       = vector("list", length(lista_principio))  # xreg del ajuste base (1:n_base)
+xreg_base_proy  = vector("list", length(lista_principio))  # xreg de la proyeccion base (n_base+1:n_val)
+xreg_completa   = vector("list", length(lista_principio))  # xreg de la serie completa
+diagnostico     = list()
 
 for (i in 1:length(lista_principio)) {
-  
-  cat(i, ":", lista_principio[i], "...\n")
-  
+
+  p = lista_principio[i]
+  cat(i, ":", p, "...\n")
+
   dat = as.data.frame(principio[[i]])
   dat = dat[order(dat$indice), ]
   dat$fecha = as.Date(dat$fecha)
   stopifnot(nrow(dat) >= n_base)
-  
+  datos[[i]] = dat
+
   # modelo base: sin desabastecimiento (queda fuera de la ventana)
-  dat_b = dat[1:n_base, ]
-  m_b   = ajusta_its(dat_b, regresores(dat_b), estacionalidad)
-  diagnostico(m_b, paste(lista_principio[i], "- base"))
-  modelo_base[[i]] = m_b
-  
-  # modelo de validacion: ventana ampliada con indicadora de desabastecimiento
-  # (la ventana ampliada necesita datos al menos hasta noviembre de 2023, indice 83)
-  if (nrow(dat) >= 84) {
-    dat_v = dat[1:min(n_val, nrow(dat)), ]
-    m_v   = ajusta_its(dat_v, regresores(dat_v, desabastecimiento = TRUE), estacionalidad)
-    diagnostico(m_v, paste(lista_principio[i], "- validacion"))
-    modelo_val[[i]] = m_v
+  aj = ajusta_y_diagnostica(dat[1:n_base, ], FALSE, paste(p, "- base"),
+                            paste0(nombre_archivo(p), " - base.png"))
+  modelo_base[[i]] = aj$modelo
+  xreg_base[[i]]   = aj$xreg
+  diagnostico[[length(diagnostico) + 1]] = cbind(principio = p, modelo = "base", aj$pruebas)
+
+  # regresores de la proyeccion del modelo base sobre 2023-2025 (sin desabastecimiento)
+  if (nrow(dat) > n_base) {
+    dat_n = dat[(n_base + 1):min(n_val, nrow(dat)), ]
+    xreg_base_proy[[i]] = xreg_modelo(dat_n, regresores(dat_n))
+  }
+
+  # serie completa con indicadora de desabastecimiento
+  if (nrow(dat) >= n_min_completa) {
+    aj = ajusta_y_diagnostica(dat[1:min(n_val, nrow(dat)), ], TRUE, paste(p, "- serie completa"),
+                              paste0(nombre_archivo(p), " - completa.png"))
+    modelo_completa[[i]] = aj$modelo
+    xreg_completa[[i]]   = aj$xreg
+    diagnostico[[length(diagnostico) + 1]] = cbind(principio = p, modelo = "completa", aj$pruebas)
   } else {
-    cat("Sin datos hasta el indice 84: se omite la validacion de", lista_principio[i], "\n")
+    cat("Sin datos hasta el indice", n_min_completa, ": se omite la serie completa de", p, "\n")
   }
 }
 
-names(modelo_base) = lista_principio
-names(modelo_val)  = lista_principio
-modelo_val_ok = Filter(Negate(is.null), modelo_val)
+names(modelo_base) = names(modelo_completa) = names(datos) = lista_principio
+names(xreg_base)   = names(xreg_base_proy)  = names(xreg_completa) = lista_principio
+diagnostico_its = bind_rows(diagnostico)
 
-layout(1)
-
-############################################################
-################ COEFICIENTES E INTERVALOS #################
-############################################################
-
-# listas de data frames: una fila por coeficiente y columnas 2.5%, estimacion, 97.5% (escala log)
-coef_its_base = lapply(modelo_base,   coef_arima, nivel = nivel_ic)
-coef_its_val  = lapply(modelo_val_ok, coef_arima, nivel = nivel_ic)
-
-# tablas con error estandar, z y p-valor
-prueba_its_base = lapply(modelo_base,   prueba_arima)
-prueba_its_val  = lapply(modelo_val_ok, prueba_arima)
-
-############################################################
-############ COEFICIENTES EXPONENCIADOS (RAZONES) ##########
-############################################################
-
-# el modelo es log(DHDt): exp(b) es la razon multiplicativa sobre DHDt
-coef_exp_base = lapply(coef_its_base, exp)
-coef_exp_val  = lapply(coef_its_val,  exp)
-
-fila_ic = function(tb, v, p, modelo) {
-  if (!is.null(tb) && v %in% rownames(tb)) {
-    data.frame(principio = p, modelo = modelo,
-               li = tb[v, 1], estimacion = tb[v, 2], ls = tb[v, 3])
-  } else {
-    # la covariable no entro al modelo de ese principio
-    data.frame(principio = p, modelo = modelo,
-               li = NA_real_, estimacion = NA_real_, ls = NA_real_)
-  }
-}
-
-# un data frame por covariable: una fila por principio activo y modelo
-ic_covariables = lapply(covariables, function(v) {
-  
-  filas = lapply(lista_principio, function(p) {
-    bind_rows(fila_ic(coef_exp_base[[p]], v, p, "Base"),
-              fila_ic(coef_exp_val[[p]],  v, p, "Validación"))
-  })
-  
-  out = bind_rows(filas)
-  
-  # significativo si el IC de la razon excluye 1 (equivale a excluir 0 en log)
-  out$significativo = factor(ifelse(out$li > 1 | out$ls < 1, "Sí", "No"),
-                             levels = c("No", "Sí"))
-  
-  out$modelo    = factor(out$modelo, levels = c("Base", "Validación"))
-  out$principio = factor(out$principio, levels = rev(lista_principio))
-  
-  out
-})
-names(ic_covariables) = covariables
-
-# tabla resumen de efectos (razon y cambio porcentual)
-efectos_its = bind_rows(ic_covariables, .id = "covariable") %>%
-  mutate(cambio_pct    = 100 * (estimacion - 1),
-         cambio_pct_li = 100 * (li - 1),
-         cambio_pct_ls = 100 * (ls - 1))
-
-info_its = bind_rows(
-  lapply(lista_principio, function(p) {
-    bind_rows(
-      if (!is.null(modelo_base[[p]])) data.frame(principio = p, modelo = "Base",
-                                                 orden = orden_arima(modelo_base[[p]]),
-                                                 aicc  = modelo_base[[p]]$aicc),
-      if (!is.null(modelo_val[[p]]))  data.frame(principio = p, modelo = "Validación",
-                                                 orden = orden_arima(modelo_val[[p]]),
-                                                 aicc  = modelo_val[[p]]$aicc))
-  }))
-
+info_its = bind_rows(lapply(lista_principio, function(p) {
+  bind_rows(
+    data.frame(principio = p, modelo = "base", orden = orden_arima(modelo_base[[p]]),
+               aicc = modelo_base[[p]]$aicc),
+    if (!is.null(modelo_completa[[p]]))
+      data.frame(principio = p, modelo = "completa", orden = orden_arima(modelo_completa[[p]]),
+                 aicc = modelo_completa[[p]]$aicc))
+}))
 print(info_its)
 
-write.csv(efectos_its, "salidas/its_arima_efectos.csv", row.names = FALSE)
-write.csv(info_its,    "salidas/its_arima_modelos.csv", row.names = FALSE)
-
 ############################################################
-################ GRAFICOS DE INTERVALOS ####################
+############ SIGNIFICANCIA DE LOS EVENTOS ##################
 ############################################################
 
-titulos = c(
-  "pulso_marzo"       = "Pulso marzo de 2020 (acaparamiento)",
-  "pandemia1"         = "Pandemia (fase 1)",
-  "pandemia2"         = "Pandemia (fase 2)",
-  "rampa"             = "Cambio de pendiente desde el mes 45 (razon mensual)",
-  "desabastecimiento" = "Desabastecimiento"
-)
+# tablas por principio (escala log): estimacion, error estandar, z, p-valor e IC
+tablas_base     = lapply(modelo_base, tabla_arima, nivel = nivel_ic)
+tablas_completa = lapply(Filter(Negate(is.null), modelo_completa), tabla_arima, nivel = nivel_ic)
 
-grafico_ic = function(df, titulo) {
-  
-  ggplot(df, aes(y = principio, x = estimacion, xmin = li, xmax = ls, colour = modelo)) +
-    geom_vline(xintercept = 1, linetype = "dashed") +
-    geom_errorbar(width = 0.3, na.rm = TRUE, position = position_dodge(width = 0.6)) +
-    geom_point(size = 2, na.rm = TRUE, position = position_dodge(width = 0.6)) +
-    scale_x_log10() +
-    scale_colour_manual(values = c("Base" = "firebrick", "Validación" = "steelblue"), drop = FALSE) +
-    labs(title = titulo,
-         x = "Razon exp(b) con IC 95% (ARIMA con intervencion, escala log)",
-         y = NULL,
-         colour = "Modelo") +
-    theme_minimal()
+# una fila por principio, evento y modelo (razon exp(b), cambio %, p-valor y estrellas)
+eventos_its = bind_rows(resumen_eventos(tablas_base,     eventos_base,     "base"),
+                        resumen_eventos(tablas_completa, eventos_completa, "completa"))
+
+print(eventos_its %>% select(modelo, evento, principio, cambio_pct, cambio_pct_li, cambio_pct_ls,
+                             p_valor, signif), digits = 3)
+
+write.csv(eventos_its,     "salidas/its_arima_eventos.csv",     row.names = FALSE)
+write.csv(info_its,        "salidas/its_arima_modelos.csv",     row.names = FALSE)
+write.csv(diagnostico_its, "salidas/its_arima_diagnostico.csv", row.names = FALSE)
+
+# un grafico por evento y por modelo (se guardan; no se muestran)
+graficos_signif = list()
+for (mod in c("base", "completa")) {
+  evs = if (mod == "base") eventos_base else eventos_completa
+  for (v in evs) {
+    df = eventos_its[eventos_its$modelo == mod & eventos_its$evento == v, ]
+    if (all(is.na(df$razon))) next
+    g = grafico_signif(df, titulos[[v]], etiqueta_modelo[[mod]],
+                       eje_x = "Razon exp(b) con IC 95% (ARIMA con intervencion, escala log)",
+                       orden = lista_principio)
+    graficos_signif[[paste(mod, v)]] = g
+    guarda_gg(g, paste(titulos[[v]], "-", mod), dir_signif, ancho = 8,
+              alto = 0.35 * length(lista_principio) + 2)
+  }
 }
 
-graficos_ic = lapply(covariables, function(v) grafico_ic(ic_covariables[[v]], titulos[[v]]))
-names(graficos_ic) = covariables
+############################################################
+######################## GUARDADO ##########################
+############################################################
 
-dir.create("graficos ARIMA intervencion", showWarnings = FALSE)
+parametros_its = list(metodo = "ARIMA con intervencion",
+                      K_fourier = K_fourier, n_base = n_base, n_val = n_val, T_pulso = T_pulso,
+                      T_rampa = T_rampa, nivel_ic = nivel_ic, estacionalidad = estacionalidad,
+                      incluir_tendencia = incluir_tendencia,
+                      eventos_base = eventos_base, eventos_completa = eventos_completa)
 
-for (v in covariables) {
-  ggsave(filename = paste0("graficos ARIMA intervencion/", titulos[[v]], ".png"),
-         plot = graficos_ic[[v]], width = 7, height = 6)
-}
+save(modelo_base, modelo_completa, datos, xreg_base, xreg_base_proy, xreg_completa,
+     tablas_base, tablas_completa, eventos_its, info_its, diagnostico_its, parametros_its,
+     lista_principio, file = archivo_modelos)
 
-# opcional: todas las covariables en un solo panel
-ic_todas = dplyr::bind_rows(ic_covariables, .id = "covariable")
-ic_todas$covariable = factor(titulos[ic_todas$covariable], levels = titulos[covariables])
-
-grafico_ic(ic_todas, "Intervalos de confianza por covariable") +
-  facet_wrap(~ covariable, scales = "free_x")
+cat("Modelos guardados en", archivo_modelos, "\n")

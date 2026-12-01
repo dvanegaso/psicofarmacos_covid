@@ -1,3 +1,4 @@
+
 rm(list = ls())
 # Lectura y selección de bases de datos.
 
@@ -30,7 +31,11 @@ library(readr)
 setwd(dirname(rstudioapi::getSourceEditorContext()$path))
 
 principios_activos = read.csv("bases/principios_activos.csv") # se cargan principios activos
-medicamentos_candidatos = read.csv("bases/medicamentos_candidatos.csv") # se cargan medicamentos candidatos
+medicamentos_candidatos = read.csv("bases/medicamentos_candidatos.csv", row.names = "X") # se cargan medicamentos candidatos
+
+colnames(medicamentos_candidatos) = c("principioactivo", "ATC_code")
+
+medicamentos_candidatos = medicamentos_candidatos[!is.na(medicamentos_candidatos$ATC_code),]
 
 SISMED = list() # base completa.csv
 FICHA = list()  # base ficha.csv
@@ -59,6 +64,13 @@ for (i in 1:5) {
 
 # Base completa
 SISMED = bind_rows(SISMED)
+
+# valores particularmente altos a reportar
+
+vortiox1 = (SISMED %>% filter(Descripción.ATC == "VORTIOXETINE") %>% group_by(Fecha) %>% summarise(sum(Unidades.Institucional, na.rm = T)))
+vortiox2 = (SISMED %>% filter(Descripción.ATC == "VORTIOXETINE") %>% group_by(Fecha) %>% summarise(sum(Unidades.Comercial, na.rm = T)))
+
+write.csv(file = "reportes/vortioxetina.csv", x = cbind(vortiox1, vortiox2))
 
 reemplazo = list(
   'á' = 'a',
@@ -112,7 +124,7 @@ for (u in 1:length(medicamentos_candidatos$principioactivo)) {
 # filtrado: principios activos dentro de los candidatos
 SISMED = SISMED %>% 
   filter(
-    principioactivo %in% medicamentos_candidatos$principioactivo
+    atc %in% medicamentos_candidatos$ATC_code
     )
 
 # Estandarización de Registro Sanitario 
@@ -120,30 +132,6 @@ SISMED = SISMED %>%
   mutate(
     registrosanitario = str_remove_all(registrosanitario, "\\s")
          )
-
-# limpieza manual (en caso de considerarse medicamentos que no estén e tablestas)
-SISMED$concentracion[SISMED$concentracion == "0.001 g/mL"] = "1 mg/mL"
-SISMED$concentracion[SISMED$concentracion == "0.0025 g/mL"] = "2.5 mg/mL"
-SISMED$concentracion[SISMED$concentracion == "0.004 g/mL"] = "4 mg/mL"
-
-# seleccion de unidades a verificar
-
-SISMED_ml = SISMED %>% filter(str_detect(concentracion, "mg/mL"))
-SISMED_gr = anti_join(SISMED, SISMED_ml)
-
-# visualizar las tablas faltantes
-
-resumen_ml = SISMED_ml %>% 
-  group_by(
-    registrosanitario
-    ) %>% 
-  summarise(
-    formafarmaceutica = first(formafarmaceutica),
-    producto = first(producto),
-    titular = first(titular),
-    principioactivo = first(principioactivo)
-  )
-# View(resumen_ml)
 
 # Selección de variables SISMED ------------------------------------------------
 
@@ -202,21 +190,14 @@ FICHA = FICHA %>%
     activoporumd, 
     umdporunidad, 
     unidadactivo, 
-    umd, producto
+    umd, 
+    producto
     )
 
-reg_cum2 = FICHA %>% 
-  select(cum) %>%
-  group_by(cum) %>%
-  summarise(n = n()) %>%
-  arrange(desc(n))
+FICHA$base = "vieja"
+FICHA$unidadmedida = "mg"
 
-reg_cum3 = FICHA %>% 
-  group_by(cum) %>%
-  filter(umd == "TABLETA") %>%
-  select(cum) %>%
-  summarise(n = n()) %>%
-  arrange(desc(n))
+min(FICHA$umdporunidad)
 
 # correccion de unidades ficha
 
@@ -232,54 +213,62 @@ CUM = read.csv(
   sep = ",",
   dec = ",")
 
+CUM$fechaactivo = as.Date(CUM$fechaactivo, format = "%d/%m/%y")
+
 # normalizacion de nombres
 
-CUM = CUM %>% 
+CUM = CUM %>%
+  mutate(
+    cum = str_c(expediente, consecutivocum, sep = "-") # los expedientes importan
+  ) %>%
   mutate(# normalizcion de nombres
     principioactivo = str_to_lower(principioactivo) 
     ) %>% 
+  mutate(
+    unidadmedida = str_replace_all(str_to_lower(unidadmedida), "\\.", "")
+  ) %>%
   mutate(# normalizcion de nombres
     descripcionatc = str_to_lower(descripcionatc)
-  ) %>%
-  mutate(# normalizcion de nombres para comparar con base SISMED
-    expediente = str_c(expediente, "-1")
-  ) %>%
-  mutate(# normalizacion de nombres
-    registrosanitario = str_remove_all(registrosanitario, "\\s")
-    ) %>% 
-  filter(expediente %in% reg_cum$cum)  # filtrado de variables de interes
+  )  %>% # filtrado de variables de interes
+  select(
+    cum = cum,
+    atc5 = atc,
+    registrosanitario,
+    activoporumd = cantidad,
+    umdporunidad = cantidadcum,
+    unidadmedida,
+    umd = formafarmaceutica,
+    producto,
+    fechaactivo
+  ) %>% 
+  group_by(cum) %>% 
+  arrange(fechaactivo) %>%
+  summarise(
+    cum = first(cum),
+    atc5 = first(atc5),
+    registrosanitario = first(registrosanitario),
+    activoporumd = first(activoporumd),
+    umdporunidad = max(umdporunidad),
+    unidadmedida = first(unidadmedida),
+    umd = first(umd),
+    producto = first(producto)
+  )
+
+CUM = CUM[CUM$umdporunidad > 0.5,]
+  
+min(CUM$umdporunidad)
+
+CUM$base = "nueva"
 
 # seleccion de nombres
-CUM = CUM %>% 
-  select(
-    cum = expediente,
-    registrosanitario,
-    unidadmedida, 
-    cantidadcum,
-    cantidad,
-    unidadmedida, principioactivo
-    ) %>% 
-  mutate( 
-    cantidad_medida = cantidadcum * cantidad
-    )
 
-# selección de principios cantidatos
+# se necesita cum, atc5, registrosanitario, activoporumd, umdporunidad, umd, producto
 
-CUM = CUM %>% group_by(cum)
-CUM = CUM %>% filter(principioactivo %in% medicamentos_candidatos$principioactivo) %>%
-  group_by(cum) %>%
-  summarise(
-    principioactivo = first(principioactivo),
-    unidadmedida = first(unidadmedida),
-    cantidad = first(cantidad),
-    .groups = "drop"
-  ) %>% select(cum, unidadmedida, cantidad)
+# la base FICHA es la única con todos los datos, pero se va a actualizar con la información de CUM
 
-reg_cum1 = CUM %>% 
-  select(cum) %>%
-  group_by(cum) %>%
-  summarise(n = n()) %>% 
-  arrange(desc(n))
+CUM$umdporunidad = as.integer(CUM$umdporunidad) # deben ser unicamente unidades
+
+FICHA = rows_update(FICHA, CUM, by = "cum", unmatched = "ignore")
 
 ################################################################################
 ############################## UNIÓN DE BASES ##################################
@@ -287,11 +276,15 @@ reg_cum1 = CUM %>%
 
 # se selecciona la base mas completa con medicamentos en tabletas
 
-# la base FICHA es la única con todos los datos
-length(table(reg_cum$cum))
-length(table(reg_cum1$cum)) # CU
-length(table(reg_cum2$cum)) # FICHA
-length(table(reg_cum3$cum)) # FICHA TABLETAS
+length(table(FICHA$cum))
+
+# se verifican unidades
+
+table(FICHA$unidadactivo)
+
+# se procede cambiando unidades
+
+FICHA$activoporumd[FICHA$unidadmedida == "g"] = FICHA$activoporumd[FICHA$unidadmedida == "g"] * 1000
 
 # solamente la base FICHA cuenta con todos los registros conocidos
 
@@ -299,11 +292,26 @@ length(table(reg_cum3$cum)) # FICHA TABLETAS
 
 SISMED_final = left_join(SISMED, FICHA, by = "cum")
 
-# se seleccionan los medicamentos en presentacion de tableta
-SISMED_final = SISMED_final %>% filter(umd == "TABLETA")
+SISMED_final = SISMED_final %>%
+  mutate(umd = str_replace(umd, "^TABLETA.*", "TABLETA")) # SOLO funciona cuando empiezan con tableta (todos eec)
 
+
+table(FICHA$unidadactivo)
+
+
+revision_manual = SISMED_final %>% filter(umd != "TABLETA" & umd != "CAPSULA" & base == "vieja")
+
+lista_raros = names(table(revision_manual$cum))
+
+# al parecer no es necesario filtrar ya que realicé un seguimiento
+# SISMED_final = SISMED_final %>% filter_out(umd != c("TABLETA","CAPSULA") & base == "vieja")
 # guardado
 write.csv(SISMED_final, "salidas/base_sismed_final.csv")
 
+min(SISMED_final$umdporunidad)
+
+nrow(SISMED_final) == nrow(SISMED)
+
 rm(list = ls())
+
 
