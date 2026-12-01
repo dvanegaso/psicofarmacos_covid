@@ -624,11 +624,15 @@ Las causas en las que se considera un error de tabulación son poco probables, y
 
 ALTERNATIVA1: Los principios activos \textbf{diazepam} y \textbf{vortioxetine} presentaron datos faltantes. La \textbf{vortioxetine}, como indica la serie del grafico tan, no mostró alteraciones, además que no presentaba picos en su desarrollo temporal, por lo que su tratamiento consistió en aplicar splines. Por otro lado, el \textbf{diazepam} venía mostrando un incremento temporal en su venta, por lo que se decidió atribuir su dato faltante a un incorrecto registro e imputar con un 1 (debido a que la serie sería analizada en escala log).
 
-ALTERNATIVA2: Como se venía comentando previamente, el dato faltante realmente indica que en efecto un principio activo no se vendió bajo presentación alguna durante un mes. Esto indica, por tanto, que se debe tomar como un dato efectivamente nulo. Según Park & Seo-Yung (2023), para imputar ceros en modelos logarítmicos, se recomienda imputar el mínimo dividido entre dos. Esta metodología evita agregar términos singulares en el modelo y reduce el sesgo de aplicar una transformación $\log(x+1)$.
+ALTERNATIVA2: Como se venía comentando previamente, el dato faltante realmente indica que en efecto un principio activo no se vendió bajo presentación alguna durante un mes. Esto indica, por tanto, que se debe tomar como un dato efectivamente nulo. Según Park \& Seo-Yung (2023), para imputar ceros en modelos logarítmicos, se recomienda imputar el mínimo dividido entre dos. Esta metodología evita agregar términos singulares en el modelo y reduce el sesgo de aplicar una transformación $\log(x+1)$.
 
 \subsubsection{Confiabilidad del registro}
 
 En este estudio hubo certeza sobre la identificación sobre datos faltantes debido a que la Circular 06 de 2018 del Ministerio de Salud es clara sobre cómo se deben registrar los medicamentos y sus ventas en la base del \textbf{SISMED}, en la cual se señala una  verificación tanto por parte de las entidades dispensadoras como del propio equipo encargado de la base.
+
+Los datos sobre presentaciones de medicamentos fueron extraídos de una base de datos \textbf{CUM} previamente extraída  (consultar), que a su vez fue actualizada con la base pública consultada el 27 de noviembre de 2026. Un detalle relevante es que esta última base \textbf{CUM} del \textbf{INVIMA} registró medicamentos cuyas unidades dentro de cada presentación eran nulas. Ante esto, se mantuvieron los registros previamente obtenidos.
+
+La construcción del $DHD_t$ implica el uso de una proyección y retroproyección ajustada por el DANE desde el censo de 2018; por tanto, la validez de esta medición depende de que las proyecciones oficiales no se hayan desviado de la cantidad poblacional real en una medida que afecte las inferencias de este estudio. Las interpolaciones fueron realizadas por medio de splines cúbicos, siguiendo metodología previamente aplicada en DANE(2008). Una limitación dentro de esta metodología es que no se está tomando en cuenta el efecto por la caída en natalidad, reportado por Osorio F. y Pardo M. (2025) ni el incremento de mortalidad en los grupos etarios de 50 a 59 años, 60 a 69 años y 70 a 79 años según DANE (2022).
 
 \subsection{Modelamiento}
 
@@ -716,7 +720,7 @@ Se concluye, desde el modelo de regresión dinámica, que solamente tres princip
 % --- Figura 1: Cambio de pendiente ---
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.5\textwidth]{graficos significancia/regresion/Cambio de pendiente desde el mes 45 _razon mensual_ -base.png}
+    \includegraphics[width=0.5\textwidth]{graficos significancia/regresion/Cambio de pendiente desde el mes 45 _razon mensual_ - base.png}
     \caption{Cambio de pendiente en la regresión dinámica a partir del mes 45.}
     \label{fig:cambio_pendiente}
 \end{figure}
@@ -1006,8 +1010,24 @@ En los anexos se deben colocar los gráficos
   \item WHO Collaborating Centre for Drug Statistics Methodology. \textit{ATC/DDD Index 2026: R03AC}. \url{https://atcddd.fhi.no/atc_ddd_index/?code=R03AC}
 
   \item Park, S. Y. (2023). Zero imputation methods for log-transformation of independent variables. Journal of The Korean Data Analysis Society, *25*(1), 79–90. \url{https://doi.org/10.37727/jkdas.2022.25.1.79}
+% referencia de repositorios de github soportados para el modelamiento 
+    \item \textbf{Regresión segmentada para series interrumpidas.} Código en R y datos del tutorial de Lopez Bernal, Cummins y Gasparrini (2017): \url{https://github.com/gasparrini/2017_lopezbernal_IJE_codedata}
+  \item \textbf{Errores estándar Newey-West (HAC).} Paquete \texttt{sandwich}, función \texttt{NeweyWest}: \url{https://github.com/cran/sandwich}
+  \item \textbf{Pruebas sobre la regresión (Durbin-Watson, Breusch-Godfrey, Breusch-Pagan, Goldfeld-Quandt, RESET) e inferencia con covarianza robusta.} Paquete \texttt{lmtest}, funciones \texttt{coeftest} y \texttt{coefci}: \url{https://github.com/cran/lmtest}
+  \item \textbf{Pruebas de heterocedasticidad (White, Goldfeld-Quandt y otras).} Paquete \texttt{skedastic}: \url{https://github.com/tjfarrar/skedastic}
+  \item \textbf{Factor de inflación de varianza (VIF).} Paquete \texttt{car}: \url{https://github.com/cran/car}
+  \item \textbf{Pruebas de normalidad (Anderson-Darling, Lilliefors).} Paquete \texttt{nortest}: \url{https://github.com/cran/nortest}
+  \item \textbf{Jarque-Bera, KPSS y Dickey-Fuller aumentada; bootstrap por bloques y estacionario.} Paquete \texttt{tseries}, funciones \texttt{jarque.bera.test}, \texttt{kpss.test}, \texttt{adf.test} y \texttt{tsbootstrap}: \url{https://github.com/cran/tseries}
+  \item \textbf{Selección automática ARIMA, términos de Fourier, simulación y pronóstico.} Paquete \texttt{forecast}, funciones \texttt{auto.arima}, \texttt{Arima}, \texttt{fourier}, \texttt{simulate} y \texttt{forecast}: \url{https://github.com/robjhyndman/forecast}
+  \item \textbf{Validación por origen móvil y modelos con estacionalidad de Fourier.} Datos y código del libro \emph{Forecasting: Principles and Practice} (3.\textsuperscript{a} ed.): \url{https://github.com/robjhyndman/fpp3}
+  \item \textbf{Bootstrap por bloques, bootstrap basado en el modelo e intervalos bootstrap-t.} Paquete \texttt{boot}, funciones \texttt{tsboot} y \texttt{boot.ci}: \url{https://github.com/cran/boot}
+  \item \textbf{Wild bootstrap, sieve wild bootstrap y wild bootstrap dependiente para series de tiempo.} Paquete \texttt{bootUR}: \url{https://github.com/smeekes/bootUR}
+  \item \textbf{Wild bootstrap para regresión lineal (multiplicadores Rademacher, Mammen y otros).} Paquete \texttt{fwildclusterboot}: \url{https://github.com/s3alfisc/fwildclusterboot}
+  \item Departamento Administrativo Nacional de Estadística (DANE), Dirección de Censos y Demografía. (2008, julio). \textit{Metodología estimaciones y proyecciones de población, por área, sexo y edad para los dominios de la Gran Encuesta Integrada de Hogares (2000--2009)}. Bogotá, Colombia: DANE. Recuperado el 29 de noviembre de 2026, de \url{https://www.dane.gov.co/files/investigaciones/fichas/empleo/metodologia_proyeccion_dominios_ech.pdf}
+  \item Osorio Quintero, F., y Pardo Ortega, M. (2025, 21 de abril). Más canas, menos cunas. \textit{Informe semanal}, Dirección Ejecutiva de Investigaciones Económicas, Corficolombiana S.A. Recuperado el 29 de noviembre de 2026, de \url{https://investigaciones.corfi.com/documents/38211/0/240421-F.pdf/b1cd8c28-a478-a622-2947-a4dcee24132a}
 
-  
+  \item Departamento Administrativo Nacional de Estadística (DANE). (2022). \textit{Exceso de mortalidad por COVID-19} (Informes de Estadística Sociodemográfica Aplicada, No. 19). DANE. ISSN 2805-6345. Recuperado el 29 de noviembre de 2026, de \url{https://www.dane.gov.co/files/investigaciones/poblacion/informes-estadisticas-sociodemograficas/2022-12-01-exceso-mortalidad-por-covid19.pdf}
+
   
 \end{enumerate}
 

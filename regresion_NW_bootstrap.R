@@ -8,6 +8,10 @@ library(lmtest)
 library(ggplot2)
 
 #
+# v1.1: wild bootstrap dependiente (Shao, 2010) como esquema principal: cada residual queda en su mes y los
+#       multiplicadores correlacionados conservan la autocorrelacion, de modo que el remuestreo reproduce la
+#       heterocedasticidad por periodo que detecta Goldfeld-Quandt; los bloques circulares pasan a la
+#       sensibilidad (esquema x ancho de 3, 5 y 8 meses)
 # v1.0: inferencia bootstrap-t de los coeficientes (bloques circulares de residuales; en cada replica se
 #       recalcula el error estandar Newey-West); se reportan tambien los IC y p-valores asintoticos NW y el
 #       IC percentil; sensibilidad al largo del bloque (3, 5 y 8 meses); proyeccion 2023-2025 del modelo
@@ -54,9 +58,11 @@ nivel_ic  = 0.95
 # bootstrap (coeficientes, contrafactual y proyeccion salen de las mismas replicas)
 T_pre_cf  = 38    # el contrafactual se reporta desde el mes siguiente (marzo de 2020), como en auto.arima
 B_boot    = 1999  # replicas bootstrap; p-valor minimo 2/(B+1) ~ 0.001
-l_bloque  = NULL  # largo del bloque de residuales; NULL usa n^(1/3) (5 meses con n = 72 o 108)
-l_sensibilidad = c(3, 5, 8)  # largos de bloque para la sensibilidad de los coeficientes
-B_sens    = 999   # replicas por largo de bloque en la sensibilidad
+esquema_boot = "wild_dep"  # "wild_dep" (wild dependiente, principal) o "bloques" (bloques circulares)
+l_bloque  = NULL  # ancho de la ventana (wild dependiente) o largo del bloque; NULL usa n^(1/3) (5 meses)
+esquemas_sens  = c("wild_dep", "bloques")  # esquemas de la sensibilidad de los coeficientes
+l_sensibilidad = c(3, 5, 8)                 # anchos / largos de la sensibilidad
+B_sens    = 999   # replicas por combinacion en la sensibilidad
 semilla   = 2026
 n_nucleos = 1     # > 1 corre en paralelo (la regresion es rapida: no hace falta)
 
@@ -121,11 +127,17 @@ ajusta_reg = function(dat, eventos, nombre, archivo) {
   list(modelo = m, pruebas = pr)
 }
 
-# bootstrap de bloques circulares de los residuales (X fija):
+# bootstrap de residuales con X fija:
 #   y* = X b + e*  ->  b* por MCO y se* Newey-West con los residuales de la replica
+#   e* segun el esquema:
+#     wild_dep : e*_t = e_t v_t, con v_t multiplicadores dependientes (Shao, 2010): cada residual queda en su
+#                mes (conserva la heterocedasticidad por periodo) y los v_t correlacionados en una ventana de
+#                ancho l conservan la autocorrelacion
+#     bloques  : bloques circulares de largo l (conserva la autocorrelacion, no la varianza por periodo)
 #   contrafactual* = X0 b* (eventos anulados) sobre d_cf
-#   proyeccion*    = Xp b* + ruido futuro (bloques de residuales) sobre d_proy -> intervalo de prediccion
-boot_reg = function(m, B, l = NULL, d_cf = NULL, d_proy = NULL) {
+#   proyeccion*    = Xp b* + ruido futuro (bloques de residuales: los meses futuros no tienen residual
+#                    propio que multiplicar) sobre d_proy -> intervalo de prediccion
+boot_reg = function(m, B, l = NULL, d_cf = NULL, d_proy = NULL, esquema = esquema_boot) {
 
   X  = model.matrix(m)
   n  = nrow(X); k = ncol(X)
@@ -149,7 +161,8 @@ boot_reg = function(m, B, l = NULL, d_cf = NULL, d_proy = NULL) {
   ruido = function(h) { v = numeric(0); while (length(v) < h) v = c(v, remuestreo_bloques(e, l)); v[1:h] }
 
   M = replica_boot(B, function(r) {
-    ys = mu + remuestreo_bloques(e, l)
+    es = if (esquema == "wild_dep") e * multiplicadores(n, l = l) else remuestreo_bloques(e, l)
+    ys = mu + es
     bs = qr.coef(qx, ys)
     rs = ys - as.numeric(X %*% bs)
     c(bs, se_nw_matriz(X, rs, L, XtXi),
@@ -231,6 +244,7 @@ for (p in lista_principio) {
   bt = boot_reg(modelo_base[[p]], B_boot, l_bloque, d_cf, d_proy)
 
   tablas_base[[p]] = inferencia_boot(tablas_asint_base[[p]], bt$Bb, bt$Bs, nivel_ic)
+  tablas_base[[p]]$esquema_boot = esquema_boot
   cf_boot[[p]] = tabla_cf_boot(p, d_cf, bt$cf_punto, resumen_boot(bt$Mcf, nivel_ic),
                                "Regresion segmentada (Newey-West)")
 
@@ -246,6 +260,7 @@ for (p in lista_principio) {
   if (!is.null(modelo_completa[[p]])) {
     bt = boot_reg(modelo_completa[[p]], B_boot, l_bloque)
     tablas_completa[[p]] = inferencia_boot(tablas_asint_completa[[p]], bt$Bb, bt$Bs, nivel_ic)
+    tablas_completa[[p]]$esquema_boot = esquema_boot
   }
 }
 
@@ -266,26 +281,29 @@ print(eventos_reg %>% select(modelo, evento, principio, cambio_pct, cambio_pct_l
                              p_valor, signif, p_asint), digits = 3)
 
 # sensibilidad de la inferencia al largo del bloque (solo coeficientes de los eventos)
-sensibilidad_bloque_reg = bind_rows(lapply(l_sensibilidad, function(l) {
+combinaciones = expand.grid(esquema = esquemas_sens, l = l_sensibilidad, stringsAsFactors = FALSE)
+
+sensibilidad_bloque_reg = bind_rows(lapply(seq_len(nrow(combinaciones)), function(k) {
+  esq = combinaciones$esquema[k]; l = combinaciones$l[k]
   set.seed(semilla)
   bind_rows(lapply(lista_principio, function(p) {
     tb = list(); ev = list()
-    bt = boot_reg(modelo_base[[p]], B_sens, l)
+    bt = boot_reg(modelo_base[[p]], B_sens, l, esquema = esq)
     tb[[p]] = inferencia_boot(tablas_asint_base[[p]], bt$Bb, bt$Bs, nivel_ic)
     out = resumen_eventos(tb, eventos_base, "base")
     if (!is.null(modelo_completa[[p]])) {
-      bt = boot_reg(modelo_completa[[p]], B_sens, l)
+      bt = boot_reg(modelo_completa[[p]], B_sens, l, esquema = esq)
       tb[[p]] = inferencia_boot(tablas_asint_completa[[p]], bt$Bb, bt$Bs, nivel_ic)
       out = bind_rows(out, resumen_eventos(tb, eventos_completa, "completa"))
     }
     out
-  })) %>% mutate(largo_bloque = l)
+  })) %>% mutate(esquema = esq, largo_bloque = l)
 })) %>%
-  select(largo_bloque, modelo, evento, principio, cambio_pct, cambio_pct_li, cambio_pct_ls, p_valor)
+  select(esquema, largo_bloque, modelo, evento, principio, cambio_pct, cambio_pct_li, cambio_pct_ls, p_valor)
 
-cat("\nSensibilidad al largo del bloque (p-valor bootstrap-t):\n")
+cat("\nSensibilidad al esquema y al ancho de ventana / bloque (p-valor bootstrap-t):\n")
 print(tidyr::pivot_wider(sensibilidad_bloque_reg, id_cols = c(modelo, evento, principio),
-                         names_from = largo_bloque, names_prefix = "p_bloque_", values_from = p_valor),
+                         names_from = c(esquema, largo_bloque), names_sep = "_l", values_from = p_valor),
       n = Inf, digits = 3)
 
 write.csv(eventos_reg,             "salidas/regresion_eventos.csv",                 row.names = FALSE)
@@ -317,8 +335,9 @@ parametros_reg = list(metodo = "Regresion segmentada (Newey-West)",
                       K_fourier = K_fourier, L_nw = L_nw, n_ajuste = n_ajuste, n_val = n_val,
                       T_rampa = T_rampa, nivel_ic = nivel_ic,
                       eventos_base = eventos_base, eventos_completa = eventos_completa,
-                      T_pre_cf = T_pre_cf, B_boot = B_boot, l_bloque = l_bloque,
-                      l_sensibilidad = l_sensibilidad, B_sens = B_sens, semilla = semilla)
+                      T_pre_cf = T_pre_cf, B_boot = B_boot, esquema_boot = esquema_boot, l_bloque = l_bloque,
+                      esquemas_sens = esquemas_sens, l_sensibilidad = l_sensibilidad, B_sens = B_sens,
+                      semilla = semilla)
 
 save(modelo_base, modelo_completa, datos_full, tablas_asint_base, tablas_asint_completa,
      tablas_base, tablas_completa, eventos_reg, sensibilidad_bloque_reg, diagnostico_reg,

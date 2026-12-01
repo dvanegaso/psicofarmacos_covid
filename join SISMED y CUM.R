@@ -65,6 +65,13 @@ for (i in 1:5) {
 # Base completa
 SISMED = bind_rows(SISMED)
 
+# valores particularmente altos a reportar
+
+vortiox1 = (SISMED %>% filter(Descripción.ATC == "VORTIOXETINE") %>% group_by(Fecha) %>% summarise(sum(Unidades.Institucional, na.rm = T)))
+vortiox2 = (SISMED %>% filter(Descripción.ATC == "VORTIOXETINE") %>% group_by(Fecha) %>% summarise(sum(Unidades.Comercial, na.rm = T)))
+
+write.csv(file = "reportes/vortioxetina.csv", x = cbind(vortiox1, vortiox2))
+
 reemplazo = list(
   'á' = 'a',
   'é' = 'e',
@@ -227,8 +234,8 @@ CUM = CUM %>%
     cum = cum,
     atc5 = atc,
     registrosanitario,
-    activoporumd = cantidadcum,
-    umdporunidad = cantidad,
+    activoporumd = cantidad,
+    umdporunidad = cantidadcum,
     unidadmedida,
     umd = formafarmaceutica,
     producto,
@@ -302,6 +309,8 @@ lista_raros = names(table(revision_manual$cum))
 write.csv(SISMED_final, "salidas/base_sismed_final.csv")
 
 min(SISMED_final$umdporunidad)
+
+nrow(SISMED_final) == nrow(SISMED)
 
 rm(list = ls())
 

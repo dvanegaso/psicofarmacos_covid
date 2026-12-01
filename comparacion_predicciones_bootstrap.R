@@ -10,6 +10,10 @@ library(dplyr)
 library(ggplot2)
 
 #
+# v0.4: graficos en escala log (coherente con los modelos, que trabajan sobre log(DHD)); los limites de las
+#       bandas se acotan por principio a [factor_piso x minimo, factor_techo x maximo] del observado, para
+#       evitar limites <= 0 o muy alejados; los CSV conservan los intervalos sin acotar y se imprime cuantos
+#       limites se acotaron
 # v0.3: solo dos intervalos, ambos bootstrap: (1) IC del contrafactual de los tres metodos (marzo de 2020 a
 #       diciembre de 2022, un color por metodo) y (2) intervalo de prediccion de la proyeccion 2023-2025 de
 #       la regresion y del ARIMA con intervencion, para evaluar la solidez de los modelos; precision y
@@ -32,6 +36,11 @@ archivo_cf  = "salidas/modelos_contrafactual_autoarima.RData"
 
 n_fin      = 108   # ultimo mes mostrado (diciembre de 2025)
 T_fin_comp = 72    # ultimo mes del contrafactual comun (diciembre de 2022, fin del ajuste base)
+
+# escala log de los graficos: las bandas se acotan a [factor_piso x minimo, factor_techo x maximo] del
+# observado de cada principio en la ventana graficada (evita limites <= 0 o muy alejados que estiran el eje)
+factor_piso  = 0.5
+factor_techo = 2
 
 dir_graficos = "graficos comparacion predicciones"
 formatos     = c("png")  # c("png", "pdf") guarda tambien vectorial para LaTeX
@@ -118,6 +127,43 @@ write.csv(proy_boot, "salidas/comparacion_proyeccion_bootstrap.csv",       row.n
 write.csv(precision, "salidas/comparacion_precision_proyeccion.csv",       row.names = FALSE)
 
 ############################################################
+############ BANDAS ACOTADAS PARA LA ESCALA LOG ############
+############################################################
+
+# agrega li_graf y ls_graf: los limites del intervalo acotados por principio a
+#   piso  = factor_piso  x minimo observado de la ventana (reemplaza tambien limites <= 0 o NA)
+#   techo = factor_techo x maximo observado de la ventana
+# las columnas originales no se modifican: los CSV guardan los intervalos sin acotar
+acota_bandas = function(df, col_li, col_ls, ob) {
+
+  lim = ob %>%
+    filter(is.finite(DHDt), DHDt > 0) %>%
+    group_by(principio) %>%
+    summarise(piso = factor_piso * min(DHDt), techo = factor_techo * max(DHDt), .groups = "drop")
+
+  df %>%
+    left_join(lim, by = "principio") %>%
+    mutate(acotado_li = is.na(.data[[col_li]]) | .data[[col_li]] <= piso,
+           acotado_ls = is.na(.data[[col_ls]]) | .data[[col_ls]] >= techo,
+           li_graf    = ifelse(acotado_li, piso,  .data[[col_li]]),
+           ls_graf    = ifelse(acotado_ls, techo, .data[[col_ls]])) %>%
+    select(-piso, -techo)
+}
+
+cf_graf   = acota_bandas(cf_boot,   "cf_li",   "cf_ls",   obs_df %>% filter(indice <= T_fin_comp))
+proy_graf = acota_bandas(proy_boot, "pred_li", "pred_ls", obs_df)
+
+# cuantos limites se acotaron, por metodo (para reportarlo en el documento)
+resumen_acotado = bind_rows(
+  cf_graf   %>% mutate(grafico = "contrafactual"),
+  proy_graf %>% mutate(grafico = "proyeccion")) %>%
+  group_by(grafico, metodo) %>%
+  summarise(meses = n(), inferior_acotado = sum(acotado_li), superior_acotado = sum(acotado_ls),
+            .groups = "drop")
+cat("\nLimites acotados para la escala log (factor_piso =", factor_piso, ", factor_techo =", factor_techo, "):\n")
+print(resumen_acotado)
+
+############################################################
 ######################## GRAFICOS ##########################
 ############################################################
 
@@ -125,8 +171,16 @@ fecha_de  = function(i) reg$datos_full[[1]]$fecha[i]
 rango_p1  = rango_fechas(reg$datos_full[[1]]$pandemia1,         reg$datos_full[[1]]$fecha)
 rango_des = rango_fechas(reg$datos_full[[1]]$desabastecimiento, reg$datos_full[[1]]$fecha)
 
+# silencia solo el aviso esperado de las zonas sombreadas (ymin = 0 -> -Inf en escala log); los demas pasan
+sin_aviso_log = function(expr) {
+  withCallingHandlers(expr, warning = function(w) {
+    if (grepl("infinite values", conditionMessage(w))) invokeRestart("muffleWarning")
+  })
+}
+
 zona = function(r, color, alpha) {
-  if (is.null(r)) NULL else annotate("rect", xmin = r[1], xmax = r[2] + 31, ymin = -Inf, ymax = Inf,
+  # ymin = 0 (y no -Inf): con scale_y_log10, log10(0) = -Inf cubre todo el eje, mientras que -Inf daria NaN
+  if (is.null(r)) NULL else annotate("rect", xmin = r[1], xmax = r[2] + 31, ymin = 0, ymax = Inf,
                                      fill = color, alpha = alpha)
 }
 
@@ -137,7 +191,7 @@ grafico_contrafactual = function(cf, ob, titulo = NULL, facetear = FALSE, ncol =
 
   ggplot() +
     zona(rango_p1, "grey85", 0.6) +
-    geom_ribbon(data = cf, aes(x = fecha, ymin = cf_li, ymax = cf_ls, fill = metodo), alpha = 0.18) +
+    geom_ribbon(data = cf, aes(x = fecha, ymin = li_graf, ymax = ls_graf, fill = metodo), alpha = 0.18) +
     geom_line(data = ob, aes(x = fecha, y = DHDt, colour = "Observado"), linewidth = 0.6) +
     geom_line(data = cf, aes(x = fecha, y = contrafactual, colour = metodo), linewidth = 0.8) +
     geom_vline(xintercept = fecha_de(T_pre + 1), linetype = "dotted") +
@@ -145,9 +199,11 @@ grafico_contrafactual = function(cf, ob, titulo = NULL, facetear = FALSE, ncol =
     scale_colour_manual(values = colores_linea, breaks = names(colores_linea)) +
     scale_fill_manual(values = colores_metodo, guide = "none") +
     scale_x_date(date_breaks = if (facetear) "2 years" else "1 year", date_labels = "%Y") +
-    labs(title = titulo, x = NULL, y = "DHD",
+    scale_y_log10() +
+    labs(title = titulo, x = NULL, y = "DHD (escala log)",
          subtitle = "Contrafactual sin intervencion de cada metodo",
-         caption = paste0("Bandas: IC 95% bootstrap del contrafactual (percentil; incertidumbre de los parametros).\n",
+         caption = paste0("Bandas: IC 95% bootstrap del contrafactual (percentil; incertidumbre de los parametros),\n",
+                          "acotadas a [", factor_piso, ", ", factor_techo, "] veces el rango observado. ",
                           "Zona gris: pandemia (fase 1). Linea punteada: inicio del contrafactual (marzo de 2020).")) +
     theme_tesis(base_size = if (facetear) 10 else 11) +
     guides(colour = guide_legend(nrow = 2))
@@ -158,7 +214,7 @@ grafico_proyeccion = function(pr, ob, titulo = NULL, facetear = FALSE, ncol = 3)
 
   ggplot() +
     zona(rango_des, "lightblue", 0.5) +
-    geom_ribbon(data = pr, aes(x = fecha, ymin = pred_li, ymax = pred_ls, fill = metodo), alpha = 0.18) +
+    geom_ribbon(data = pr, aes(x = fecha, ymin = li_graf, ymax = ls_graf, fill = metodo), alpha = 0.18) +
     geom_line(data = ob, aes(x = fecha, y = DHDt, colour = "Observado"), linewidth = 0.6) +
     geom_line(data = pr, aes(x = fecha, y = prediccion, colour = metodo), linewidth = 0.8,
               linetype = "dashed") +
@@ -169,9 +225,11 @@ grafico_proyeccion = function(pr, ob, titulo = NULL, facetear = FALSE, ncol = 3)
     scale_colour_manual(values = colores_linea[1:3], breaks = names(colores_linea)[1:3]) +
     scale_fill_manual(values = colores_metodo[1:2], guide = "none") +
     scale_x_date(date_breaks = if (facetear) "2 years" else "1 year", date_labels = "%Y") +
-    labs(title = titulo, x = NULL, y = "DHD",
+    scale_y_log10() +
+    labs(title = titulo, x = NULL, y = "DHD (escala log)",
          subtitle = "Proyeccion 2023-2025 de los modelos base (ajuste en enero de 2017 a diciembre de 2022)",
-         caption = paste0("Bandas: intervalo de prediccion 95% bootstrap (parametros e innovaciones futuras). ",
+         caption = paste0("Bandas: intervalo de prediccion 95% bootstrap (parametros e innovaciones futuras), ",
+                          "acotadas a [", factor_piso, ", ", factor_techo, "] veces el rango observado. ",
                           "X: observado fuera del intervalo.\n",
                           "La proyeccion no incluye el desabastecimiento (zona azul). ",
                           "Linea punteada: fin de la ventana de ajuste.")) +
@@ -181,22 +239,24 @@ grafico_proyeccion = function(pr, ob, titulo = NULL, facetear = FALSE, ncol = 3)
 
 # un grafico por principio activo (se muestran y se guardan)
 for (p in lista_principio) {
-  g1 = grafico_contrafactual(cf_boot[cf_boot$principio == p, ], obs_df[obs_df$principio == p, ], titulo = p)
-  g2 = grafico_proyeccion(proy_boot[proy_boot$principio == p, ], obs_df[obs_df$principio == p, ], titulo = p)
-  print(g1); print(g2)
-
-  guarda_gg(g1, paste(p, "- contrafactual"), dir_graficos)
-  guarda_gg(g2, paste(p, "- proyeccion 2023-2025"), dir_graficos)
+  g1 = grafico_contrafactual(cf_graf[cf_graf$principio == p, ], obs_df[obs_df$principio == p, ], titulo = p)
+  g2 = grafico_proyeccion(proy_graf[proy_graf$principio == p, ], obs_df[obs_df$principio == p, ], titulo = p)
+  sin_aviso_log({
+    print(g1); print(g2)
+    guarda_gg(g1, paste(p, "- contrafactual"), dir_graficos)
+    guarda_gg(g2, paste(p, "- proyeccion 2023-2025"), dir_graficos)
+  })
 }
 
 # paneles con todos los principios activos
 alto_panel = 2.6 * ceiling(length(lista_principio) / 3) + 1.5
 
-g_panel_cf   = grafico_contrafactual(cf_boot, obs_df, facetear = TRUE)
-g_panel_proy = grafico_proyeccion(proy_boot, obs_df, facetear = TRUE)
+g_panel_cf   = grafico_contrafactual(cf_graf, obs_df, facetear = TRUE)
+g_panel_proy = grafico_proyeccion(proy_graf, obs_df, facetear = TRUE)
 
-guarda_gg(g_panel_cf,   "panel contrafactual",           dir_graficos, ancho = 11, alto = alto_panel)
-guarda_gg(g_panel_proy, "panel proyeccion 2023-2025",    dir_graficos, ancho = 11, alto = alto_panel)
-
-g_panel_cf
-g_panel_proy
+sin_aviso_log({
+  guarda_gg(g_panel_cf,   "panel contrafactual",        dir_graficos, ancho = 11, alto = alto_panel)
+  guarda_gg(g_panel_proy, "panel proyeccion 2023-2025", dir_graficos, ancho = 11, alto = alto_panel)
+  print(g_panel_cf)
+  print(g_panel_proy)
+})

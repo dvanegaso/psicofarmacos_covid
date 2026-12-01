@@ -36,38 +36,43 @@ BASE_SISMED_DDD_DANE = read.csv("salidas/base_sismed_final.csv") %>%
          unidadescomercial,
          unidadesinstitucional,
          activoporumd,
-         umdporunidad
+         umdporunidad,
+         umd
          ) %>%
   mutate(
     activounidad = activoporumd * umdporunidad
   )
 
-DDD = read.csv("diccionarios/DDD.csv", sep = ",", dec = ".") %>% select(ATC_code, Name, DDD, U)
-
-  DDD = DDD[DDD$U != "",] # eliminados los medicamentos sin unidades
-
-DDD[which(DDD$U == "mmol"),]
-DDD = DDD[(DDD$U != "mmol"),]
-
-# corrección unidades
-
-DDD$DDD[DDD$U == "g"] = DDD$DDD[DDD$U == "g"]*1000 # conversion de unidades
-DDD$U = "mg"
-
-# seleccion de activos de interes
-
-colnames(DDD)[1] = "atc"
-DDD = DDD %>% 
+DDD = read.csv("diccionarios/DDD.csv", sep = ",", dec = ".") %>%
+  select(atc = ATC_code, Name, DDD, U, via = Adm_R) %>%
+  # en la tabla OMS la 2a vía de un mismo fármaco suele venir sin código ni nombre
+  mutate(across(c(atc, Name), ~ na_if(str_trim(.x), ""))) %>%
+  fill(atc, Name) %>%
+  filter(U != "", U != "mmol") %>%
+  mutate(
+    DDD = ifelse(U == "g", DDD * 1000, DDD),
+    U = "mg"
+  ) %>%
   filter(Name %in% medicamentos_candidatos) %>%
-  group_by(Name) %>%
-  summarise(
-    atc = first(atc),
-    Name = first(Name),
-    DDD = first(DDD))
+  group_by(Name, via) %>%
+  summarise(atc = first(atc), DDD = first(DDD), .groups = "drop")
 
-# bind SISMED con DDD
+# revisión: debe aparecer risperidone O = 5 y P = 2.7
+DDD %>% filter(Name == "risperidone")
 
-BASE_SISMED_DDD_DANE = left_join(BASE_SISMED_DDD_DANE, DDD, by = "atc")
+# vía según forma farmacéutica
+BASE_SISMED_DDD_DANE = BASE_SISMED_DDD_DANE %>%
+  mutate(via = case_when(
+    str_detect(umd, "INYECT") ~ "P",
+    str_detect(umd, "SUPOSITORIO|RECTAL") ~ "R",
+    TRUE ~ "O"
+  ))
+
+BASE_SISMED_DDD_DANE = left_join(
+  BASE_SISMED_DDD_DANE,
+  DDD %>% select(atc, via, DDD),
+  by = c("atc", "via")
+)
 
 # bind SISMED_DDD con PROYECCIONES DANE
 
@@ -83,6 +88,8 @@ BASE_SISMED_DDD_DANE$indice = (BASE_SISMED_DDD_DANE$año %% 2017) * 12 + BASE_SI
 BASE_SISMED_DDD_DANE = left_join(BASE_SISMED_DDD_DANE, proyec_dane, by = "indice")
 
 # construccion DHD
+
+BASE_SISMED_DDD_DANE$unidadescomercial[BASE_SISMED_DDD_DANE$principioactivo == "diazepam"] = 0
 
 BASE_SISMED_DDD_DANE = BASE_SISMED_DDD_DANE %>%
   replace_na( # limpieza de NA: se trata el no registro como 0
