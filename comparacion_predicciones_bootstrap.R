@@ -10,6 +10,7 @@ library(dplyr)
 library(ggplot2)
 
 #
+# v0.5: paneles en dos columnas (ncol_panel), con alto proporcional al numero de filas
 # v0.4: graficos en escala log (coherente con los modelos, que trabajan sobre log(DHD)); los limites de las
 #       bandas se acotan por principio a [factor_piso x minimo, factor_techo x maximo] del observado, para
 #       evitar limites <= 0 o muy alejados; los CSV conservan los intervalos sin acotar y se imprime cuantos
@@ -41,6 +42,11 @@ T_fin_comp = 72    # ultimo mes del contrafactual comun (diciembre de 2022, fin 
 # observado de cada principio en la ventana graficada (evita limites <= 0 o muy alejados que estiran el eje)
 factor_piso  = 0.5
 factor_techo = 2
+
+# paneles con todos los principios: columnas, alto por fila y ancho (pulgadas)
+ncol_panel  = 2
+alto_fila   = 2.4
+ancho_panel = 9
 
 dir_graficos = "graficos comparacion predicciones"
 formatos     = c("png")  # c("png", "pdf") guarda tambien vectorial para LaTeX
@@ -103,7 +109,7 @@ columnas_pr = c("principio", "metodo", "indice", "fecha", "observado", "predicci
                 "n_boot", "dentro_ic")
 
 proy_boot = bind_rows(reg$proy_boot_reg[, columnas_pr],
-                      its$proy_boot_its[, columnas_pr]) %>%
+                      its$proy_boot_its[, columnas_pr]) %>%pre
   filter(principio %in% lista_principio, indice > n_base, indice <= n_fin) %>%
   mutate(metodo    = factor(metodo, levels = metodos[1:2]),
          principio = factor(principio, levels = lista_principio))
@@ -135,12 +141,12 @@ write.csv(precision, "salidas/comparacion_precision_proyeccion.csv",       row.n
 #   techo = factor_techo x maximo observado de la ventana
 # las columnas originales no se modifican: los CSV guardan los intervalos sin acotar
 acota_bandas = function(df, col_li, col_ls, ob) {
-
+  
   lim = ob %>%
     filter(is.finite(DHDt), DHDt > 0) %>%
     group_by(principio) %>%
     summarise(piso = factor_piso * min(DHDt), techo = factor_techo * max(DHDt), .groups = "drop")
-
+  
   df %>%
     left_join(lim, by = "principio") %>%
     mutate(acotado_li = is.na(.data[[col_li]]) | .data[[col_li]] <= piso,
@@ -185,10 +191,10 @@ zona = function(r, color, alpha) {
 }
 
 # 1. contrafactual sin intervencion de los tres metodos con IC 95% bootstrap
-grafico_contrafactual = function(cf, ob, titulo = NULL, facetear = FALSE, ncol = 3) {
-
+grafico_contrafactual = function(cf, ob, titulo = NULL, facetear = FALSE, ncol = ncol_panel) {
+  
   ob = ob %>% filter(indice <= T_fin_comp)
-
+  
   ggplot() +
     zona(rango_p1, "grey85", 0.6) +
     geom_ribbon(data = cf, aes(x = fecha, ymin = li_graf, ymax = ls_graf, fill = metodo), alpha = 0.18) +
@@ -210,8 +216,8 @@ grafico_contrafactual = function(cf, ob, titulo = NULL, facetear = FALSE, ncol =
 }
 
 # 2. proyeccion 2023-2025 de la regresion y del ARIMA con intervencion con IP 95% bootstrap
-grafico_proyeccion = function(pr, ob, titulo = NULL, facetear = FALSE, ncol = 3) {
-
+grafico_proyeccion = function(pr, ob, titulo = NULL, facetear = FALSE, ncol = ncol_panel) {
+  
   ggplot() +
     zona(rango_des, "lightblue", 0.5) +
     geom_ribbon(data = pr, aes(x = fecha, ymin = li_graf, ymax = ls_graf, fill = metodo), alpha = 0.18) +
@@ -229,8 +235,8 @@ grafico_proyeccion = function(pr, ob, titulo = NULL, facetear = FALSE, ncol = 3)
     labs(title = titulo, x = NULL, y = "DHD (escala log)",
          subtitle = "Proyeccion 2023-2025 de los modelos base (ajuste en enero de 2017 a diciembre de 2022)",
          caption = paste0("Bandas: intervalo de prediccion 95% bootstrap (parametros e innovaciones futuras), ",
-                          "acotadas a [", factor_piso, ", ", factor_techo, "] veces el rango observado. ",
-                          "X: observado fuera del intervalo.\n",
+                          "acotadas a [", factor_piso, ", ", factor_techo, "] veces el rango observado.\n",
+                          "X: observado fuera del intervalo. ",
                           "La proyeccion no incluye el desabastecimiento (zona azul). ",
                           "Linea punteada: fin de la ventana de ajuste.")) +
     theme_tesis(base_size = if (facetear) 10 else 11) +
@@ -249,14 +255,14 @@ for (p in lista_principio) {
 }
 
 # paneles con todos los principios activos
-alto_panel = 2.6 * ceiling(length(lista_principio) / 3) + 1.5
+alto_panel = alto_fila * ceiling(length(lista_principio) / ncol_panel) + 1.8
 
 g_panel_cf   = grafico_contrafactual(cf_graf, obs_df, facetear = TRUE)
 g_panel_proy = grafico_proyeccion(proy_graf, obs_df, facetear = TRUE)
 
 sin_aviso_log({
-  guarda_gg(g_panel_cf,   "panel contrafactual",        dir_graficos, ancho = 11, alto = alto_panel)
-  guarda_gg(g_panel_proy, "panel proyeccion 2023-2025", dir_graficos, ancho = 11, alto = alto_panel)
+  guarda_gg(g_panel_cf,   "panel contrafactual",        dir_graficos, ancho = ancho_panel, alto = alto_panel)
+  guarda_gg(g_panel_proy, "panel proyeccion 2023-2025", dir_graficos, ancho = ancho_panel, alto = alto_panel)
   print(g_panel_cf)
   print(g_panel_proy)
 })
