@@ -1,0 +1,1248 @@
+\documentclass[10pt,twoside,xcolor=table,x11names]{IEEEtran}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% PAQUETES DE ESCRITURA %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{latexsym}
+\usepackage{wasysym}
+\usepackage{array}
+\usepackage{marvosym}
+\usepackage{dsfont}
+\usepackage{textcomp}
+\usepackage{anyfontsize}
+\usepackage{setspace}
+\usepackage[shortlabels]{enumitem}
+\usepackage{lipsum}
+\usepackage{multicol}
+\usepackage{paracol}
+\usepackage[many]{tcolorbox}
+\usepackage{marginnote}
+\usepackage{parskip}
+\usepackage{hyperref}
+\usepackage{hanging}
+\usepackage{booktabs}
+\usepackage{pifont}
+\usepackage{etoolbox}
+\usepackage{lettrine}
+\usepackage{scalefnt}
+\usepackage[letterspace=150]{microtype}
+\usepackage{minted}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% PAQUETES DE FORMATO %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{titleps}
+\usepackage[paperwidth=216mm,paperheight=279mm,left=2cm,right=2cm,top=2cm,bottom=2cm, marginparwidth=14mm,marginparsep=3mm]{geometry} % Tamaño carta colombiano
+\setlength{\headheight}{26.22636pt}
+\setlength{\parindent}{0.5cm}
+\setlength{\parskip}{0cm}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% PAQUETES DE GRÁFICOS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{caption}
+\captionsetup[figure]{format=plain, font={footnotesize, stretch=.85}, labelfont=sc, labelsep=period, singlelinecheck=true, belowskip=-3mm, skip=2mm}
+\usepackage{float}
+\usepackage{subfigure}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.misc}
+\usetikzlibrary{calc,arrows,babel}
+\usepackage{calc}
+\usepackage{keyval}
+\usepackage{ifvtex}
+\usepackage{xcolor}
+\usepackage{wrapfig}
+\usepackage{transparent}
+\usepackage{makecell}
+\usepackage{eso-pic}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% PAQUETES DE TABLAS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{rotating}
+\captionsetup[table]{format=plain, font={footnotesize, stretch=.85}, labelfont=sc, labelsep=period, singlelinecheck=true, belowskip=-3mm, skip=2mm}
+\renewcommand{\thetable}{\arabic{table}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% PAQUETES DE MATEMÁTICAS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{mathrsfs}
+\usepackage{mathtools}
+\usepackage{cancel}
+\def\max{\mathop{\mbox{\rm máx}}} %máximo
+\def\min{\mathop{\mbox{\rm mín}}} %mínimo
+\usepackage{esvect}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% NEW COMMANDS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\singlequotes}[1]{‘{#1}’} %Comillas simples
+\newcommand{\emdashed}[1]{\textemdash{#1}\textemdash} %Em dash
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% CUERPO %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\title{\vspace{10mm} Análisis con Series de Tiempo sobre el efecto de los confinamientos por COVID-19 sobre el consumo de psicofármacos en Colombia}
+\author{
+	{\fontsize{13}{15.6}\selectfont Daniel Mauricio Vanegas Oliveros*}\\
+	\vspace{1mm}\small{dvanegaso@unal.edu.co}\\
+
+	\vspace{5mm}\normalsize\textit{*Departamento de Estadística, Facultad de Ciencias, Universidad Nacional de Colombia}\\
+	\vspace{5mm} 07 de mayo de 2026
+}
+
+\newpagestyle{main}{
+	\sethead[\large\thepage][\textsc{\lsstyle Efecto de los confinamientos por COVID-19 sobre el consumo de psicofármacos en Colombia: análisis de series de tiempo interrumpidas con datos SISMED, 2017–2022}][] % pp. pares
+	{}{\textsc{\lsstyle\sectiontitle}}{\large\thepage}} % pp. impares
+\pagestyle{main}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\vspace{65mm}
+
+\noindent \begin{abstract}
+
+Mental health is a topic which in the last years has increased it's importance on public discussion,thus raising the awareness about it's effects on out daily living; in turn, psychofarmaceuticals play a key role on the treatment for conditions related with this clinical framework. Given Colombia has presented an increasing suceptibility to this kind of conditions, plus the COVID-19 pandemic --wchich like previous epidemic events subject to confinement, has brought to a generalized mental health deterioriation-- it is considered neccesary to make a tracing upon medication demand by colombian population. Supported by increasingly used measuers for comparing medicine consumption between populations, this labor is realized through dynamic regression models supported by interrupted time series, which aim to identify the effect of some particular phenomena occurred through the time measurement period.
+
+\end{abstract}
+
+\section[Introducción]{Introducción}
+
+La salud mental es un tópico que en los últimos años se ha vuelto más y mas recurrente en la discusión pública, cada vez se conscientiza mas a la población sobre los efectos de la misma sobre nuestro diario vivir; a su vez, los psicofármacos juegan un papel fundamental en el tratamiento de condiciones relacionadas a estos marcos clínicos. Por otro lado, la pandemia de COVID tuvo un efecto significativo en la salud mental de todas las personas expuestas al confinamiento. Con el fin de revisar sus efectos, en el presente trabajo se ha realizado una investigación sobre el impacto de los múltiples eventos que se desarrollaron durante la pandemia de COVID y su efecto en el consumo a nivel nacional de psicofármacos por medio del ajuste de modelamiento retrospectivo de las series. Los resultados entre los  fármacos revisados fueron distintos, donde algunos presentaron aumentos significativos en su consumo, así como otros no percibieron cambios respecto a series contrafactuales; estudios realizados bajo revisión trimestrales comparten conclusiones variadas sobre los psicofármacos. De las conclusiones se sugiere que hubo una variacion particular dependiendo del tipo de fármaco al que pertenece. 
+
+\section[Planteamiento y Pregunta de Investigación]{Planteamiento y Pregunta de Investigación}
+
+Durante la pandemia de COVID-19 se presentó el aislamiento obligatorio a nivel nacional entre el 25 de marzo y el 31 de agosto de 2020. Dentro de las hipótesis tomadas en cuenta desde la introducción, se sugiere que la cantidad de medicamentos ofertados se vio cambiada, fuera de su oferta habitual, por el mismo aislamiento obligatorio. 
+
+Dentro de las revisiones previamente realizadas, se encuentra la tesis de maestría de Prieto 2023, que realiza una revisión de las series temporales en intervalos trimestrales; no se cuentan con revisiones mensuales sobre los fenómenos a investigar. 
+
+De aquí nace la pregunta: ¿el aislamiento preventivo obligatorio por COVID-19 generó un cambio en el consumo de psicofármacos en Colombia? 
+
+\subsection{Objetivo General}
+
+Estimar el efecto del aislamiento preventivo obligatorio por COVID-19 sobre el nivel y la tendencia del consumo de psicofármacos en Colombia, por medio de series de tiempo con datos mensuales de SISMED entre 2017 y 2022 correspondientes a mediciones del consumo de distintos psicofármacos ofertados por canales institucional y comercial.
+
+\subsection{Objetivos Específicos}
+
+Para dar respuesta a la pregunta anterior, se plantean los siguientes objetivos específicos:
+
+\begin{enumerate}
+    \item \textbf{Construir} la serie mensual de $DHD_t$ por grupo ATC y por principio activo, a partir de las bases SISMED, CUM, DDD y las proyecciones del DANE.
+    \item \textbf{Describir} la tendencia y la estacionalidad del consumo antes de marzo de 2020, que es el periodo de referencia para el contrafactual.
+    \item \textbf{Estimar} el cambio de nivel y de pendiente asociado al aislamiento obligatorio y al aislamiento selectivo, por medio de una regresión segmentada con errores ARMA.
+    \item \textbf{Calcular} el contrafactual de cada serie, con sus intervalos de confianza, a 6, 12 y 24 meses del inicio del aislamiento.
+    \item \textbf{Validar} los resultados por medio de modelos ARIMA con intervención y de una serie control no psiquiátrica.
+    \item \textbf{Comparar} los hallazgos con los de Prieto (2023), tomando en cuenta que su trabajo usa datos trimestrales del canal institucional.
+    \item \textbf{Evaluar} la robustez de los resultados ante la fecha de corte, el canal de venta y el desabastecimiento de medicamentos de 2023 y 2024.
+\end{enumerate}
+
+\subsection{Hipótesis}
+
+Dentro de este estudio se plantean las siguientes hipótesis:
+
+\begin{itemize}
+    \item $H_0$: El aislamiento preventivo obligatorio no cambió el nivel ni la pendiente del consumo de psicofármacos.
+    \item $H_1$: El aislamiento preventivo obligatorio cambió el nivel, la pendiente o ambos.
+\end{itemize}
+
+A su vez, estas hipótesis se contrastan para cada grupo ATC y para cada principio activo, con corrección por comparaciones múltiples.
+
+\section{Estado del Arte}
+
+Ante este interés existe ya una metodología aplicada previamente para revisar la cantidad de fármaco demandado por diversas poblaciones, que es la presente a continuación:
+
+\begin{equation}
+    DHD_t = \left[ \frac{mg_t / DDD}{p_t d_t} \right] \times 1000
+    \label{eq:definicion_dhd}
+\end{equation}
+
+Donde:
+
+\begin{itemize}
+    \item $DHD_t$: Dosis diarias definidas por 1.000 habitantes por día.
+    \item $mg_t$: Miligramos de principio activo vendidos por mes.
+    \item $DDD$: Dosis Diaria Definida por la Organización Mundial de la Salud.
+    \item $p_t$: Total poblacional en un mes.
+    \item $d_t$: Total de días por mes.
+\end{itemize}
+
+En estudios farmacológicos se hace uso de estas medidas. En primer lugar la Dosis Diaria Definida corresponde, según el NIPH(2026), a la dosis media de principio activo consumida diariamente por un paciente. No es una dosis recomendada, sino una unidad de medida comparativa de consumo asignada a su respectivo principio activo. De la mano con la anterior la Dosis Habitante Diaria $DHD_t$ es la cantidad de DDD consumidas por 1000 habitantes cada día, medida que ya permite realizar comparaciones generales entre ciudades o unidades de tiempo, como es este caso.
+
+En Colombia ya se han realizado trabajos relacionados con estas mediciones, como con Del Castillo LC, Osorio L (2026) que revisaban el efecto de la pandemia en la venta de medicamentos, a su vez que Castro Espinosa et al. (2016) identificaron agrupamientos temporales y locales en los que resaltaba tambien el consumo de antibioticos en la ciudad de Cali.
+
+Mas precisamente sobre el consumo de psicofármacos relacionados con la pandemia de COVID, se encuentra el trabajo de Prieto A. (2023), en el que se hace uso de series de tiempo interrumpidas para el modelamiento de ventas trimestrales en ventas de psicofármacos bajo datos proporcionados por IQVIA Colombia. De esta tesis de maestría se realiza una comparación de los resultados, en los que se encuentran moléculas que si presentaron cambios en sus ventas. 
+
+Lo esperado dentro de este estudio es ver, por medio de un modelo de regresión dinámica, soportado por análisis de series de tiempo interrumpidas y comparación contrafactual, la presencia de factores significativos en las ventas de medicamentos; siendo estos los efectos por confinamiento, y de paso manejar una corrección por desabastecimiento entre 2023 y 2024.
+
+Para realizar seguimiento de las ventas mensuales de cada medicamento y construir la variable de interés se va a hacer uso de la base SISMED, que incluye uso institucional y comercial; por otro lado, para revisar la cantidad de principio activo (que es el que surte efecto en la persona) se hará uso de la base CUM del INVIMA, en la que se especifican ambos principio activo como unidades de medicamento vendidas.
+
+Los eventos identificados dentro de la cohorte que pueden representar un cambio significativo en la serie son:
+
+\begin{itemize}
+    \item Impacto directo del confinamiento entre meses de marzo y abril de 2020, donde se vendría presentando un crecimiento previo a la pandemia de COVID.
+    \item Cambio en la tendencia de la serie, contemporáneo a los meses de confinamiento.
+    \item Desabastecimiento de medicamentos presentado en el año 2023.
+\end{itemize}
+
+Estos eventos serán tomados en cuenta para el modelamiento de las series con las metodologías mostradas en el marco teórico.
+
+\section[Marco Teórico]{Marco Teórico}
+
+Dentro del marco para analizar datos temporales se toman en cuenta las siguientes dos metodologías con las que se puede modelar los eventos que pudieron tener un evento significativo en este intervalo de tiempo. 
+
+Por un lado, de manera inicial, se propone un modelo de regresión dinámica, en el que desde su misma formulación se puede incorporar posibles efectos (pandemia y desabastecimiento). Por otro lado, se manejarán series de tiempo estacionalizadas (modelos ARIMA) con intervención.
+
+\subsection[Series Temporales]{Series Temporales}
+
+Las series de tiempo con el marco mas apropiado para revisar datos temporales. La construcción de este concepto tomada a continuación es tomada tanto de Wei(2006) como de Montgomery(2015) .Se define una \textbf{serie de tiempo} como un proceso estocástico $ \{Y_t:t\in\mathbb{Z}\}$ en tiempo discreto, al que se le dotan los momentos:
+
+\begin{itemize}
+    \item $E(Y_t)=\mu_t$: Media.
+    \item $Var(Y_t) = \sigma^2_t $ Varianza.
+    \item $\gamma(t,s) = \text{Cov}(Y_t, Y_s)$: Autocovarianza.
+    \item $\rho(t,s) = \frac{\gamma(t,s)}{\sqrt{\text{Var}(Y_t) \text{Var}(Y_s)}}$: Autocorrelación.
+\end{itemize}
+
+Y cuya estructura puede tener varias propiedades como \textbf{estacionariedad}, \textbf{estacionariedad débil}, \textbf{estacionariedad de segundo orden} y demás. Paulatinamente se irá dotando al proceso de mas características necesarias para permitir su estimación. 
+
+\subsubsection{Estacionariedad Estricta}
+
+Consiste en que la distribución del proceso es invariante ante traslaciones temporales, es decir:
+
+$F(Y_{t_1},Y_{t_2},\dots,Y_{t_k})=F(Y_{t_1 + h},Y_{t_2 + h},\dots,Y_{t_k + h})$
+
+para todo $k\in\mathbb{N}$, todo conjunto de tiempos $t_1,\dots,t_k$ y todo $h\in\mathbb{Z}$.
+
+Esta propiedad presenta complicaciones para verificarla; ya que se debe probar para toda distribución conjunta de dimensión finita, lo que no es posible debido a que las mediciones de series temporales solo corresponden a una sola realización finita del proceso, con la que no se pueden contrastar distribuciones conjuntas completas.
+
+La metodología aplicada en esta área corresponde a métodos basados en \textbf{estacionariedad débil}. Que un proceso sea estrictamente estacionario y de varianza finita implica que es estacionario débil; su recíproco no se cumple generalmente, aunque en procesos gaussianos, debido a que la media y covarianza son determinados por su definición, sí se satisface en particular.
+
+\subsubsection{Estacionariedad de Segundo Orden}
+
+Para construir los modelos de series temporales usados en este trabajo se definirá el  concepto de estacionariedad débil, que debe cumplir las siguientes propiedades:
+
+\begin{itemize}
+    \item $E(Y_t)=\mu$: Media constante.
+    \item $Var(Y_t) = \sigma^2 <\infty$ Varianza constante.
+    \item $\gamma(t, t+h) = \gamma(h)$: La autocovarianza depende únicamente del rezago.
+\end{itemize}
+
+\begin{align*}
+    E(Y_t) &= \mu \\
+    Var(Y_t) &= \sigma^2 < \infty \\
+    \gamma(t, t+h) &= \gamma(h)
+\end{align*}
+Y cuya autocorrelación se define como $\rho(h) = \frac{\gamma(h)}{\gamma(0)}$. A su vez, para introducir los siguientes tópicos, se maneja el operador de rezago $B$:
+
+$$B^kY_t = Y_{t - k}$$
+
+Con el que se construye también el operador $\nabla$:
+
+$$\nabla = 1-B\quad\therefore\quad\nabla Y_t =Y_t - Y_{t-1}$$
+
+\subsubsection{Ruido Blanco}
+
+Se define un proceso $\varepsilon_t$ como un \textbf{Ruido Blanco} a todo aquel que cumpla las siguientes propiedades:
+
+\begin{itemize}
+    \item $E(\varepsilon_t) = 0$: Media constante y nula.
+    \item $\text{Var}(\varepsilon_t)=\sigma^2$: Varianza constante.
+    \item $\text{Cov}(\varepsilon_t, \varepsilon_s) = 0, t\neq s$: Covarianza nula entre \textbf{ruidos} distintos.
+\end{itemize}
+
+\begin{align*}
+    E(\varepsilon_t) &= 0 \\
+    \text{Var}(\varepsilon_t) &= \sigma^2 \\
+    \text{Cov}(\varepsilon_t, \varepsilon_s) &= 0, \quad t \neq s
+\end{align*}
+
+Este servirá para construir los modelos a continuación:
+
+\subsubsection{$AR(p)$: Modelo Auto-Regressive de Orden $p$}
+
+Un modelo \textbf{auto-regresivo}, es aquél cuya definición del proceso $Y_t$ se puede describir en términos rezagados de sí mismo:
+
+$$Y_t = c + \phi_1 Y_{t-1} +\phi_2 Y_{t-2}+\dots+ \phi_p Y_{t-p} + \varepsilon_t$$
+
+Donde $c$ es una constante y $\varepsilon\sim \text{RB}(0,\sigma^2)$. Su notación compacta (en términos del operador rezado) es:
+
+$$\phi(B)Y_t = c+\varepsilon_t$$
+
+Donde $\phi(B) = 1 - \phi_1B - \phi_2B^2-\dots -\phi_pB^p$.
+
+\subsubsection{$MA(q)$: Moving Average de Orden $q$}
+
+Un modelo de \textbf{medias móviles} es aquél que se define en términos de los "choques" (términos de ruido blanco) en la memoria del proceso:
+
+$$Y_t = \mu + \theta_{1}\varepsilon_{t-1}+\theta_{2}\varepsilon_{t-2}+\dots+\theta_{q}\varepsilon_{t-q} + \varepsilon_t$$
+
+Que también se puede escribir en su notación compacta:
+
+$$Y_t = \theta(B)\varepsilon_t+\mu$$
+
+En la que $\theta(B)=1 + \theta_1B + \theta_2B^2 +\dots+ \theta_qB^q$.
+
+\subsubsection{ARMA: Auto-Regressive Moving Average}
+
+Este modelo describe el proceso tanto en términos previos de la misma variable $Y_s$ como en ruidos del histórico $e_s$. Su notación compacta es:
+
+$$\phi(B)Y_t = c + \theta(B)\varepsilon_t$$
+
+Definido como un $ARMA(p,q)$. Este modelo suele presentar varios problemas; ya su validez está condicionada a la estacionariedad e invertibilidad de sus parámetros.
+
+\subsubsection{Diferenciación}
+
+Las series temporales comúnmente no son estacionarias y por tanto, los modelos anteriores pueden fallar en sus métodos de estimación. Se puede presentar que una serie de tiempo no sea estacionaria por motivos como:
+
+\begin{itemize}
+    \item La media no es constante pero cuenta con un componente determinístico. Un ejemplo de ello son los modelos de regresión, en los que una covariable puede ser el tiempo.
+    \item Heterocedasticidad: La varianza no es constante; opciones para ello son aplicar transformaciones como logaritmo o utilizar covariables para explicar la varianza.
+    \item Se presenta una raíz unitaria en el polinomio $\phi(B)$.
+\end{itemize}
+
+Para ello, se ha definido el operador diferencia:
+
+$$\nabla=(1-B)$$
+
+\subsubsection{ARIMA: Auto-Regressive Integrated Moving Average}
+
+Para esta última se procede con una diferenciación, aplicando el operador $\nabla$ una o varias veces (preferencialmente solo una). De esta manera, se define el siguiente modelo:
+
+$$\phi(B)\nabla^{d}Y_t=c + \theta(B)\varepsilon_t$$
+
+Definido como un $ARIMA(p,d,q)$, con $d$ siendo la cantidad de diferenciaciones realizadas al proceso. Este acercamiento ya permite dotar de estacionariedad a series que previamente no serian estacionarias.
+
+\subsubsection{SARIMA: Seasonal-ARIMA}
+
+Varias series temporales, a la hora de ser graficadas, muestran comportamientos cíclicos. Ante este tipo de fenómenos se puede definir con la notación anterior el siguiente modelo \textbf{ARIMA Estacional}:
+
+$$\Phi_P(B^s)\phi_p(B)\nabla_s^{D}\nabla^{d}Y_t=c + \Theta_Q(B^s)\theta_q(B)\varepsilon_t$$
+
+Donde:
+
+\begin{align*}
+    \Phi_P(B^s) &= 1 - B^{s} - B^{2s} - \dots - B^{Ps} \\
+    \nabla_s^{D} &= (1 - B^s)^D \\
+    \Theta_Q(B^s) &= 1 + B^{s} + B^{2s} + \dots + B^{Qs}
+\end{align*}
+
+Cada uno de estos términos capturan la estructura estacional cuya duración son $s$ tiempos. Un ejemplo son las series mensuales que pueden presentar comportamiento estacional, como el desempleo en colombia (ctar al DANE).
+
+De todas formas, estas series temporales no logran capturar eventos particulares dentro de la serie, como aumentos repentinos, cambios de pendiente y en particular exigen linealidad (referenciar ARIMA), por lo que se pueden presentar limitaciones metodológicas importantes. Para suplir estas problemáticas, se incorpora un análisis de validación de modelos bajo series \textbf{SARIMA con Intervención}.
+
+\subsection[ARIMA con Intervención]{ARIMA con Intervención}
+
+Pueden existir casos en los que es necesario agregar dentro de la estimación e inferencia fenómenos externos a la dinámica de la serie. Para ello, desde Schaffer et al. (2021), se consideran las siguientes funciones:
+
+\begin{itemize}
+    \item \textbf{Step:} En casos en los que se presenta un incremento específico, como para nuestro caso, la entrada al mercado de un medicamento, se considera la función de step, definida de la siguiente manera:
+    
+\begin{equation*}
+  S_t^{(T)} =
+  \begin{cases}
+    0 & t < T \\
+    1 & t \geq T
+  \end{cases}
+\end{equation*}
+
+Este es considerado para modelar el efecto de ambos eventos, confinamiento obligatorio (definido entre marzo y agosto de 2020) y confinamiento selectivo con efectos posteriores de la pandemia (definido desde septiembre 2020 hasta diciembre de 2022), presentados durante el evento de la pandemia de COVID-19.
+
+\item \textbf{Pulse:} Se usa para modelar eventos cuyo efecto sobre la serie da lugar a un cambio en mediciones posteriores a la intervención, aunque eventualmente vuelven a su nivel base.
+
+\begin{equation*}
+  P_t^{(T)} =
+  \begin{cases}
+    1 & t = T \\
+    0 & t \neq T
+  \end{cases}
+\end{equation*}
+
+Este es utilizado para modelar el impacto que tuvo dentro del consumo de psicofármacos el inicio del confinamiento obligatorio.
+
+\item \textbf{Ramp:} Induce un crecimiento lineal desde un tiempo en particular dentro de la serie.
+
+\begin{equation*}
+  R_t^{(T)} =
+  \begin{cases}
+    0 & t < T \\
+    t - T + 1 & t \geq T
+  \end{cases}
+\end{equation*}
+\end{itemize}
+
+Este es utilizado para modelar el cambio de pendiente en consumo de psicofármacos desde septiembre de 2020.
+
+\subsubsection{Función de Transferencia}
+
+\begin{equation*}
+  Y_t = \sum_{j=1}^{m} \frac{\omega_j(B)}{\delta_j(B)}\, B^{b_j}\, I_{j,t} + N_t
+\end{equation*}
+
+\subsubsection{Modelos de Múltiples Intervenciones}
+
+\begin{equation*}
+  Y_t = \sum_{j=1}^{m} \frac{\omega_j(B)}{\delta_j(B)}\, B^{b_j}\, I_{j,t} + N_t
+\end{equation*}
+
+Una problemática con este tipo de modelamiento basado en series de tiempo, señalada por Li L. et. al (2021) y Avuglah, R. y Adu-Poku, K. (2020) es que exige una cantidad de datos igual o mayor a 50 observaciones para estimar efectos de intervenciones; aún mayor cuando se quiere adicionar un término estacional a la serie. Una alternativa considerada dentro de esta revisión, que a su vez puede ser implementada directamente en modelos lineales de regresión, son los \textbf{Términos de Fourier}.
+
+\subsection{Términos de Fourier}
+
+Este método funciona como alternativa para cubrir la estacionalidad de los datos, sin necesariamente recurrir a una estructura como la mostrada en \textbf{SARIMA} en modelos de series de tiempo o por medio de indicadoras de mes en modelos de \textbf{regresión dinámica}. 
+
+
+
+
+
+
+
+Este método es aplicado tanto para el modelamiento por series de tiempo como al mostrado posteriormente.
+
+\subsection[Modelos de Regresión Dinámica]{Modelos de Regresión Dinámica}
+
+Otra alternativa que se puede aplicar en estudios retrospectivos como el presente, es modelar el valor esperado de la variable respuesta con regresores dependientes del tiempo. 
+
+La aplicación de estos modelos para analizar series temporales había sido previamente aplicada desde Wagner et al., 2002, de donde se extrae la metodología aplicada en este estudio. La construccion del modelo se encuentra mas adelante, junto con sus covariables explicativas.
+
+En estos se deberá tomar en cuenta la autocorrelación de los errores, para ello se presentan dos añternativas; los residuales con estructura \textbf{ARMA} y la metodología de \textbf{Newey-West}, dota de robustez ante autocorrelación de errores y heterocedasticidad a las inferencias de los regresores lineales.
+
+\subsubsection{Regresión con Residuales ARMA}
+
+Para ello definimos el modelo:
+
+$$Y=X\beta + \eta \quad\text{donde:}\quad \eta\sim N(0,\Omega)$$
+
+Donde $\Omega$ es una matriz definida positiva que captura la estructura de auto-correlación de los errores. Es de hacerse notar que esta escritura del modelo implica que previamente se ha demostrado que el proceso $\eta_t$ es estacionario, ya que ello garantiza una representación $MA(\infty)$ por ().
+
+Continuando con la definición, al realizar una minimización por mínimos cuadrados de $\beta$ se encuentra la forma:
+
+$$\hat{\beta}_{MCG}=\left(X^\top\Omega^{-1}X\right)^{-1}\Omega^{-1}Y$$
+
+\subsubsection{Errores Estándar 
+Newey-West}
+
+Esta metodología busca construir una estimación de $\text{Var}(\beta)$ robusta a la autocorrelación y a la heterocedasticidad. Según Cottrell, A., \& Lucchetti, R. (2026), el estimador \textit{Sandwich} se construye de la forma:
+
+$$\widehat{\text{Var}}(\hat{\beta})= (X^\top X)^{-1} \hat{S}(X^\top X)^{-1}$$
+
+Donde:
+
+\begin{align*}
+    \hat{S} &= \hat{\Gamma}_0 + \sum_{\ell=1}^{L} w_{\ell}(\hat{\Gamma}_\ell + \hat{\Gamma}_{\ell}^t) \\
+    \hat{\Gamma}_\ell &= \sum_{t=\ell+1}^{T} \hat{\varepsilon}_{t}\hat{\varepsilon}_{t-\ell}\, x_t x_{t-\ell}^{t}
+\end{align*}
+
+A este estimador se le llama estimador HAC: (\textit{heteroskedasticity and autocorrelation consistent}). Para garantizar que $\hat{S}$ sea definida positiva, se deben tener en cuenta los pesos de Bartlett:
+
+$$w_\ell=1 - \frac{\ell}{L+1}$$
+
+Donde $L$ es un parámetro de ancho de banda, cuyo valor recomendado es:
+
+$$L=\left\lfloor 4\left(\frac{T}{100}\right)^{\frac{2}{9}}\right\rfloor $$
+
+Con esto, se procede a especificar cómo se incorporaron los modelos con las mediciones de $DHD_t$:
+
+\subsection{Modelo Aplicado: Regresión Dinámica}
+
+Se propone el siguiente modelo para revisar la tendencia de medicamentos:
+
+\begin{align}
+    \log\left(DHD_t\right) &= \beta_0 + \beta_1 t + \beta_2 D_{1t} + \beta_3 D_{2t} \nonumber \\
+    &\quad + \beta_4 (t - T_2) D_{2t} + \sum_{m}\gamma_{m}M_{mt} + \varepsilon_t
+    \label{eq:ecuacion_regresion_dinamica}
+\end{align}
+Donde:
+\begin{itemize}
+    \item $D_{1t}$: Indicadora sobre los meses de marzo y agosto de 2020, explicando los efectos del confinamiento obligatorio.
+    \item $D_{2t}$: Indicadora sobre meses posteriores a  septiembre de 2020, explicando los efectos del confinamiento selectivo.
+    \item $M_{mt}$: Indicadoras sobre los meses para capturar efectos estacionales en las series.
+    \item $\gamma_{m}$: Estimación del efecto estacional de la serie sobre la variable respuesta.
+    \item $\varepsilon_t$: Error de distribución normal con estructura de correlación temporal, es decir:
+    $$\varepsilon_t\sim N(0,\sigma^2 V)$$
+
+    Donde $V$ corresponde a la matriz de correlaciones entre residuos temporales, a los que se les dota una estructura $ARMA(p,q)$. Una alternativa para este fueron los residuales Newey-West, que logran corregir los errores estándar de los predictores lineales con casos en los que no se consigue capturar la estructura de correlación o existencia de heterocedasticidad.
+\end{itemize}
+
+\subsection{Análisis Contrafactual}
+
+Para revisar el efecto de los eventos presentados en la pandemia se realizará un análisis contrafactual, por el que se realiza una estimación de la estructura de la serie entre los meses de enero 2017 y febrero de 2020 y posteriormente se estiman predicciones sobre el $DHD_t$. Para ello se toma en cuenta que el estimador de mínima varianza es:
+
+[comocar el estimador y su construcción]
+
+\subsection{Bootstrap}
+
+Ambos modelos de regresión dinámica y series de tiempo o presentaban normalidad de los residuales para todos los principios activos; esta falencia se tuvo que apaciguar debido a que las inferencias de cada modelo dependen de este supuesto, además que la cantidad de datos no permitía asumir la normalidad asintótica de los estimadores y tampoco la heterocedasticidad . Para abordar esta problemática se decidió hacer uso de técnicas de bootstrap. 
+
+Según Efron (1979), se permite realizar inferencias sobre la distribución empírica de cada vaiable aleatoria $\theta$ por medio de remuestreos, esto sin necesidad de depender del supuesto teórico de normalidad. La definición formal, presente en la ecuación \ref{eq:bootstrap_definicion}, hace referencia a que la diferencia entre el estimador empírico y el estimador por bootstrap es aproximadamente igual a la diferencia entre el estimador empírico y el parámetro.
+
+\begin{equation*}
+    P^*\left(\hat\theta^* - \hat\theta \le x\right) \approx P\left(\hat\theta - \theta \le x\right)
+    \label{eq:bootstrap_definicion}
+\end{equation*}
+
+Esta técnica supone independencia entre las observaciones, lo que no es tomado en cuenta desde la construcción de las series temporales. Ante esto, desde Lahiri (2003) se proponen dos alternativas; se remuestrea por bloques o por medio de un modelo.
+
+\subsubsection{Bootstrap por Bloques Circulares}
+
+Según Lahiri (2003), se realiza un remuestreo por bloques circulares de los residuales, con un tamaño aproximado de $\ell = \sqrt[3]{n}$; esto con tal de romper la dependencia y dejar bloques lo suficientemente distintos.
+
+El agrupamiento se realiza en circulares bloques de la forma: $(e_1^*,\dots,e_n^*)$ los cuales son definidos como $(\hat e_{s},\dots,\hat e_{s+\ell-1})$. Este método asume estacionariedad en los residuales, que no es un supuesto satisfecho por el modelo; problemática que es cubierta 
+
+
+El problema con este acercamiento es que se asume homocedasticidad, supuesto que tampoco era satisfecho por los residuales de los modelos considerados.
+
+\subsubsection{Wild Bootstrap}
+
+Para tomar en cuenta la heterocedasticidad en ()
+
+\subsubsection{Métricas de Validación}
+
+De manera usual se hace uso del $\mathrm{RMSE}$: \textit{Root Mean Square Error} como método de validación en la serie, este cuenta con la formulación:
+
+$\mathrm{RMSE}_{\log} = \sqrt{\frac{1}{m}\sum_{t \in \mathcal{V}} \left( \log y_t - \log \hat{y}_t \right)^2}$
+
+Y está diseñado con tal de medir, en las propias unidades de la variable a predecir, qué tanto se desvía en promedio la serie predicha del valor observado.
+
+Debido a que uno de los principales objetivos en el área de las series temporales es obtener correctas predicciones con bandas de confianza, tambien se propone hacer uso de la \textbf{Cobertura}:
+
+$$\widehat{C} = \frac{1}{m}\sum_{t=1}^{m} \mathbf{1}\left\{ I_t \le y_t \le S_t \right\}$$
+
+La cual consiste en estimar la proporción de mediciones realizadas $m$ que caen dentro de los límites inferior $I_t$ y superior $S_t$ de la banda de confianza.
+
+\section[Metodología]{Metodología}
+
+Para estimar los efectos de la pandemia se va a proceder, como se venía insinuando previamente en el texto, con el siguiente análisis de datos:
+
+\begin{enumerate}
+    \item Regresión Dinámica: Estimación e inferencia de parámetros sobre eventos relacionados con la pandemia para un modelo de regresion lineal dinámico.
+    \item Análisis Contrafactual: Estimación de la serie con meses previos a la pandemia evaluando su comportamiento en caso de que la misma no se hubiese presentado.
+    \item Análisis de I-SARIMA: Estimación e inferencia de parámetros sobre eventos relacionados con la pandemia para un modelo SARIMA con Intervención.
+    \item Comparación entre los anteriores, tomando como modelo principal la regresión dinámica.
+\end{enumerate}
+
+Para medir correctamente el consumo de principio activo en el país se tuvo que hacer uso de la dosis habitante definida $DHD_t$, medida mensual con la que se consigue una medición de principio activo corregida por la población del país y cantidad de días por mes. 
+
+\subsection{DHD: Variable de Interés} 
+
+Para construir la variable de interés se tuvo que tomar en cuenta que no existe un registro de medicamentos con el que se pueda conocer el \textbf{DHD} vendido dentro de un período de tiempo. Por tanto, para construir la base de datos, se necesitó precisar el origen de cada componente de la medida de interés. 
+
+Una vez obtenidos estos datos, se realiza una unión de las bases mediante mes para la población de personas como la cantidad de unidades vendidas por mes, y por nomenclatura de principio activo (ATC5) para poder calcular los miligramos suministrados a la población por cada uno de estos. 
+
+\subsection{Bases de Datos}
+            
+Para construir la variable de interés $DHD_t$ se necesitó de las siguientes bases de datos, con sus respectivas descripciones presentes en los anexos de este texto.
+
+
+\subsubsection{SISMED: Sistema de Información de Precios de Medicamentos}
+
+De esta base se extrae la cantidad de medicamentos vendidos mensualmente por ambos canales comercial e institucional. Se puede confiar en la veradicad de esta información ya que, tal y como indica la circular 06 de 2018, todas las transacciones de medicamentos deben ser regitradas, además presentan una verificación por parte del propio sistema para su guardado en la base.
+
+\subsubsection{CUM: Código Único de Medicamentos}
+
+Esta base contiene información específica para cada presentación de medicamento (cada una con su respectivo código \textbf{CUM}), incluyendo información sobre cantidad de principio activo, con sus respectivas unidades y cantidad de servicios por presentación, que será utilizada acorde a lo registrado en la base \textbf{SISMED}.
+
+\subsubsection{DDD: Dosis Diaria Definida}
+
+Es menester aclarar que esta dosis diaria definida no corresponde a una prescripción de medicamento, sino a una unidad de medida para el consumo poblacional de cada principio activo. La obtención de esta base se hizo por medio de un código con el que se consultaron los índices ATC presentes en la tabla \ref{tab:tipos de medicamentos}. La página de referencia no ofrecía acceso a un archivo de descarga para estas mediciones, por lo que se optó por realizar las consultas por medio de un proceso de \textit{web-scraping} para cada código \textbf{ATC}.
+
+\begin{table}
+\centering
+    \begin{tabular}{ll}
+    \toprule
+    Código ATC & Tipo de Principio Activo\\
+    \midrule
+    N06A & Antidepresivos\\
+    N05BA & Ansiolíticos benzodiazepínicos\\
+    N05C &Hipnóticos y sedantes\\
+    N05A &Antipsicóticos\\
+    \bottomrule
+\end{tabular}
+    \caption{Tipos de medicamentos considerados con su respectivo código \textbf{ATC},}
+    \label{tab:tipos de medicamentos}
+\end{table}
+
+\subsubsection{Proyecciones y Retroproyecciones sobre el DANE}
+
+La variable $DHD_t$ tiene un componente $p_t$ correspondiente a la cantidad de personas que pueden acceder al medicamento. El origen de esta métrica son las proyecciones y retroproyecciones del DANE realizadas con el censo nacional 2018. Para ello, se siguió la metodología aplicada por Prieto (2023) en la que la base poblacional corresponde a la población de personas más expuestas a ser medicadas con estos fármacos, siendo de grupos etarios entre 14 y 80 años. Debido a que estas proyecciones son anuales, se incorporó un interpolado mensual de splines y con meses ancla a junio del año anterior/posterior del inicio o fin de la serie para obtener mediciones precisas. 
+
+\subsubsection{Construcción de Datos}
+
+Para construir la variable $DHD_t$ se realizó el siguiente proceso:
+
+\begin{enumerate}
+    \item Se seleccionaron de la base \textbf{SISMED} aquellos medicamentos codificados con el ATC presente en la tabla XX. 
+    \item Se tomó la base \textbf{CUM}, proporcionada por el INVIMA, para obtener el registro de miligramos de unidades y cantidad de principio activo.
+    \item Por medio de las funciones del paquete \texttt{tidyverse} de R, se realizó la union de ambas \textbf{CUM} y \textbf{SISMED}.
+    \item Se seleccionaron los medicamentos que contaran con presentación en tabletas o XX
+    \item Mediante un proceso de web-scraping, se obtuvieron de la página del DDD las mediciones de DDD, junto con sus unidades correspondientes a su ATC.
+    \item Se unieron las bases anteriores para incorporar en cada registro de \textbf{SISMED} las cantidad de principio activo por unidad, las unidades vendidas por cada presentación y su respectiva DDD.
+    \item Se incorpora a la base unida un índice para cada mes (108 meses comprendidos entre enero de 2017 y diciembre de 2022), con el que se hace unión con la base de proyecciones y retro-proyecciones poblacionales interpoladas del DANE.
+    \item Se suma la cantidad de miligramos de principio activo por cada mes en específico.
+    \item Se construye la variable $DHD_t$ con la formula de xd, incorporando tanto DDD como la cantidad de población total brindada por la proyección del DANE.
+\end{enumerate}
+
+\begin{table}
+\label{tab:disponibilidad moleculas}
+\centering
+\begin{tabular}{lll}
+\toprule
+Nombre de la molécula & Código ATC & Disponibilidad \\
+\midrule
+alprazolam    & N05BA12 & Disponible \\
+amitriptyline & N06AA09 & Disponible \\
+clobazam      & N05BA09 & Disponible \\
+clonazepam    & N03AE01 & Disponible \\
+diazepam      & N05BA01 & Disponible \\
+escitalopram  & N06AB10 & Disponible \\
+fluoxetine    & N06AB03 & Disponible \\
+lorazepam     & N05BA06 & Disponible \\
+losartan      & C09CA01 & No disponible \\
+olanzapine    & N05AH03 & Disponible \\
+quetiapine    & N05AH04 & Disponible \\
+risperidone   & N05AX08 & Disponible \\
+sertraline    & N06AB06 & Disponible \\
+trazodone     & N06AX05 & No disponible \\
+vortioxetine  & N06AX26 & Disponible \\
+zolpidem      & N05CF02 & Disponible \\
+zopiclone     & N05CF01 & Disponible \\
+\bottomrule
+\end{tabular}
+\caption{Moléculas candidatas para el estudio. La disponibilidad se marca según su existencia dentro de la base de datos SISMED consultados.}
+\end{table}
+
+
+\subsection{Limpieza y Validación de Datos}
+
+Se tomó como referencia para la validación de análisis y resultados la tesis de Prieto 2023, en la que se revisaba el consumo anual aditivo de DHD (con intervalos trimestrales), así como por cada principio activo. Por otro lado, para obtener una medida certera sobre la cantidad de medicamento consumido, se necesitó seleccionar únicamente medicamentos cuya presentacion fuera en tabletas, esto debido a que presentaciones como ampollas, frascos, vial, o inhalador podían dar cantidades de principio activo o unidades por presentación incoherentes con la descripción del producto.
+
+\subsection{Datos Faltantes}
+
+Se identificó como un dato faltante a la nulidad de $DHD$ vendido durante un mes, indicando que ninguna de las presentaciones de principio activo obtuvo un registro de venta comercial o institucional.
+
+Ya que la construcción de $DHD$ implica la suma de miligramos de principio activo vendidos durante un mes, el hecho de no tener presentación alguna registrada como vendida dará lugar a que se considere y detecte como un mes vacío.
+
+\subsubsection{Causas de Dato Faltante}
+
+Se consideraron las posibles causas para el mismo:
+
+\begin{itemize}
+    \item \textbf{Ausencia Real}: Efectivamente no se presentaron ventas del principio activo durante todo un mes.
+    \item \textbf{Mes Incorrecto}: Se registró erróneamente la venta para cualquiera de las presentaciones del mismo principio activo en un mes distinto al del reporte, produciendo aumentos inexplicables en la serie.
+    \item \textbf{Omisión}: No se registró la venta de principio activo para ninguna de als presentaciones.
+\end{itemize}
+
+Las causas en las que se considera un error de tabulación son poco probables, ya que los principios activos son ofertados en múltiples presentaciones.
+
+\subsubsection{Tratamiento}
+
+ALTERNATIVA1: Los principios activos \textbf{diazepam} y \textbf{vortioxetine} presentaron datos faltantes. La \textbf{vortioxetine}, como indica la serie del grafico tan, no mostró alteraciones, además que no presentaba picos en su desarrollo temporal, por lo que su tratamiento consistió en aplicar splines. Por otro lado, el \textbf{diazepam} venía mostrando un incremento temporal en su venta, por lo que se decidió atribuir su dato faltante a un incorrecto registro e imputar con un 1 (debido a que la serie sería analizada en escala log).
+
+ALTERNATIVA2: Como se venía comentando previamente, el dato faltante realmente indica que en efecto un principio activo no se vendió bajo presentación alguna durante un mes. Esto indica, por tanto, que se debe tomar como un dato efectivamente nulo. Según Park \& Seo-Yung (2023), para imputar ceros en modelos logarítmicos, se recomienda imputar el mínimo dividido entre dos. Esta metodología evita agregar términos singulares en el modelo y reduce el sesgo de aplicar una transformación $\log(x+1)$.
+
+\subsubsection{Confiabilidad del registro}
+
+En este estudio hubo certeza sobre la identificación sobre datos faltantes debido a que la Circular 06 de 2018 del Ministerio de Salud es clara sobre cómo se deben registrar los medicamentos y sus ventas en la base del \textbf{SISMED}, en la cual se señala una  verificación tanto por parte de las entidades dispensadoras como del propio equipo encargado de la base.
+
+Los datos sobre presentaciones de medicamentos fueron extraídos de una base de datos \textbf{CUM} previamente extraída  (consultar), que a su vez fue actualizada con la base pública consultada el 27 de noviembre de 2026. Un detalle relevante es que esta última base \textbf{CUM} del \textbf{INVIMA} registró medicamentos cuyas unidades dentro de cada presentación eran nulas. Ante esto, se mantuvieron los registros previamente obtenidos.
+
+La construcción del $DHD_t$ implica el uso de una proyección y retroproyección ajustada por el DANE desde el censo de 2018; por tanto, la validez de esta medición depende de que las proyecciones oficiales no se hayan desviado de la cantidad poblacional real en una medida que afecte las inferencias de este estudio. Las interpolaciones fueron realizadas por medio de splines cúbicos, siguiendo metodología previamente aplicada en DANE(2008). Una limitación dentro de esta metodología es que no se está tomando en cuenta el efecto por la caída en natalidad, reportado por Osorio F. y Pardo M. (2025) ni el incremento de mortalidad en los grupos etarios de 50 a 59 años, 60 a 69 años y 70 a 79 años según DANE (2022).
+
+
+\subsection{Modelamiento}
+
+Se consideraron tres análisis diferentes para los datos:
+
+\begin{itemize}
+    \item Regresión Dinámica: Estimar el modelamiento lineal propuesto en la ecuación \ref{eq:ecuacion_regresion_dinamica} entre los meses 2017 y 2022.
+    \item ARIMA contrafactual: Realizar una estimación 
+    \item ARIMA con Intervención: Se incorporan funciones de rampa y pulso pra
+\end{itemize}
+
+Para realizar la validación de ambos modelos de Regresión Dinámica y ARIMA por Intervención, se aplicaron bandas de confianza para comparar su rendimiento predictivo con la serie vista entre enero 2023 y diciembre 2025. En este intervalo de tiempo se presentó un evento de desabastecimiento entre los meses marzo y noviembre de 2023, el cual es modelado y tomado en cuenta por una estimación completa de la serie.
+
+El estudio contó con una poca cantidad de datos para realizar estimaciones; entre enero 2027 y febrero 2020 se midieron 38 meses (estimación del análisis contrafactual), extendiendo el período de tiempo hasta diciembre 2022 dan 72 meses (análisis de regresion y ARIMA por intervención), y para realizar la validación de estos últimos dos modelos se contaron con 36 meses entre enero 2023 y diciembre 2025. Debido a esta falta de datos para realizar estimaciones estacionales (solamente 3 y 5 años en contrafactual, y regresion e intervención respectivamente) se realizó un modelamiento de la estacionalidad por términos de fourier, los cuales reducen la cantidad de parámetros para elmodelo de regresion y evitan sobreajuste al usarse pocos términos al utilizarse un orden bajo (en este estudio se decidió por usar 3).
+
+Dada la anormalidad de una porción de los residuales encontrados en el modelo de regresión, contrafactual y de intervención para varios principios activos, tanto los errores estándar de los regresores externos como las bandas de confianza de predicción fueron construidas bajo \textbf{bootstrap} por bloques. Precisamente, para los modelos de regresion, se aplicaron correcciones a los errores estándar mediante un estimador HAC Newy-West, que logra corregir la estimación por heterocedasticidad y autocorrelación de residuales.
+
+\section[Resultados]{Resultados}
+
+\subsection{Análisis Descriptivo}
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{salidas/graficos/02_DHD_total_log.png}
+    \caption{Diagrama de series temporales para cada principio activo disponible dentro de la base SISMED proporcionada. El sombreado gris representa el aislamiento obligatorio (marzo a agosto 2020), a su vez que la línea punteada señala el inicio del aislamiento selectivo (sep 2020).}
+    \label{fig:log_DHD_total}
+\end{figure}
+
+
+Ya realizada la construcción de $DHD_t$, se procede con el análisis descriptivo de la serie. Para realizar el análisis descriptivo de la serie se tomó de referencia Calderón(2025), en el que se muestran los contenidos de graficación para obervar inicialmente la serie y buscar patrones, ACF para idear la estructura de la serie (buscar estacionariedad, estacionalidad o posibles ordenes de $ARMA(p,q)$, heatmap para ver con mayor claridad la estacionalidad, y periodograma para  consiguieron las series vistas en la figura \ref{fig:log_DHD_total}. Desde este punto, se puede identificar por medio de la línea punteada el efecto que significó la pandemia en la serie la pandemia por COVID.
+
+En general, no se parece haber un quiebre evidente de las series, aunque si se presentó una reducción notable en el consumo de diazepam para el inicio de la pandemia.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{salidas/graficos/03_ACF_log_DHD.png}
+    \caption{Diagrama Autocorrelación-Función del $DHD_t$ en escala log para revisar la autocorrelación dentro de la serie para cada principio activo. Se removió $\rho_0=1$ de la serie de manera intencional.}
+    \label{fig:log_acf_DHD_total}
+\end{figure}
+
+En general, no se aparenta un quiebre evidente de las series, aunque si se presentó una reducción notable en el consumo de medicamentos como alprazolam, clobazam, clonazepam, escitalopram, fluoxetina y sertralina para la fase inicial de la pandemia.
+
+Otros medicamentos como zolpidem, vortioxetina, y risperidona mostraron un estancamiento durante esta fase. Demás principios activos mostraron seguir su tendencia previa o un incremento en la variación.
+
+
+Por otro lado, tomando en cuenta las directivas de MinSalud(2018), se podría señalar un ligero cambio  en las mediciones en el mes de enero 2020, aunque es difícil diferenciarlo de una tendencia previa de cada serie.
+
+Revisando mas a fondo la serie, en la figura \ref{fig:log_acf_DHD_total} se alcanza a evidenciar que fármacos como escitalopram, fluoxetina, quetiapina, risperidona, sertralina y zopiclona no presentan estacionariedad, ya que presentan una caída muy lenta, descartando estacionariedad. El alprazolam y clobazam muestra una caída rápida en la autocorrelación dentro del primer o segundo rezago, luego están clonazepam, diazepam, y vortiozetina con una caída no tan rápida. La olanzapina parece mostrar un proceso de ruido blanco. Por último, la fluoxzetina muestra un posible patrón estacional debido a un comportamiento ondular que toca el 0 en el orden 12, y la zopiclona presenta una caída que se estabiliza, indicando una posible raíz unitaria.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{salidas/graficos/04_periodograma_log_DHD.png}
+    \caption{Periodograma para la serie $DHD_t$ de cada psicofármaco en escala logarítmica. Gráfico presentado para revisar comportamientos estacionales. }
+    \label{fig:log_period_DHD_total}
+\end{figure}
+
+En la figura del periodograma se muestra que ninguna serie tiene un marcado comportamiento estacional, esto debido a que según Wei(2004), se deben buscar picos en la graficación de los mismos. Si bien el tratamiento de estos gráficos debe realizarse con cuidado debido a 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{salidas/graficos/05a_mapa_calor_total.png}
+    \caption{Mapa de calor para la serie $DHD_t$ de cada psicofármaco. Gráfico presentado para revisar la estacionalidad de la serie.}
+    \label{fig:heatmap_DHD_total}
+\end{figure}
+
+En la figura \ref{fig:heatmap_DHD_total} se puede revisar que para los 7 años tomados en cuenta, incluyendo período de validación entre 2023 y 2025, no se presenta una marcada tendencia estacional. Esto indica que el modelamiento de la misma por medio de variables indicadoras para regresión y modelos SARIMA, además de ser inadecuadas, tanto para regresión por los 11 grados de libertad que exige, como para series por un total de 5 estaciones (3 para el modelo contrafactual), no van a ser imprescindibles para explicar la serie. Por estos motivos, se decidió asumir un componente estacional con términos de fourier, que brindan un efecto menos marcado en el modelamiento.
+
+\subsection{Modelamiento: Regresion Dinámica}
+
+Realizando el modelamiento principal de regresion dinámica, se encontraron varios escenarios con cada principio activo.
+
+\begin{itemize}
+    \item Caso 1: Los residuales superaron pruebas de normalidad y pudieron ser cubiertos con la estructura ARMA: Se sigue el modelo propuesto. 
+    \item Caso 2: Los residuales no superaron pruebas de normalidad y pudieron ser cubiertos con estructura arma. Se busca un ajuste por modelos lineales generalizados. 
+    \item Caso 3: Los residuales superaron pruebas de normalidad y no pudieron ser explicados con estructura ARMA: Se aplicó modelamiento NEwey-West para los errores estándar.
+    \item Caso 4: Los residuales no superaron pruebas de normalidad y no pudieron ser explicados con estructura ARMA: Se aplicó modelamiento NEwey-West para los errores estándar con uso de modelos lineales generalizados.
+\end{itemize}
+
+\subsubsection{Diagnóstico de los Residuales}
+
+Se ajustó el modelo de regresión dinámica a cada principio activo por mínimos cuadrados ordinarios (con la función \texttt{lm()} debido a su compatibilidad con el paquete \texttt{sandwich}). Se revisaron tres supuestos sobre los residuales: normalidad, ausencia de autocorrelación y varianza constante. Para ello se usaron las pruebas de normalidad \textbf{Shapiro--Wilk}, \textbf{Anderson--Darling} (paquete \texttt{nortest}), \textbf{Lilliefors} (paquete \texttt{nortest}) y \textbf{Jarque--Bera} (paquete \texttt{tseries}); de autocorrelación \textbf{Durbin--Watson} (paquete \texttt{car}), \textbf{Breusch--Godfrey} (paquete \texttt{lmtest}) y \textbf{Ljung--Box}; y de heterocedasticidad \textbf{Breusch--Pagan} (paquete \texttt{lmtest}), \textbf{White} (paquete \texttt{skedastic}) y \textbf{Goldfeld--Quandt} (paquete \texttt{skedastic}), con nivel de significancia de $\alpha=0.05$.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textit{Medicamento} & \textit{Normalidad} & \makecell{\textit{Auto-}\\\textit{correlación}}& \makecell{\textit{Heteroce-}\\\textit{dasticidad}} \\
+\midrule
+Alprazolam   & No & No & No \\
+Clobazam     & No & Sí & Sí \\
+Clonazepam   & No & No & Sí \\
+Diazepam     & No & Sí & No \\
+Escitalopram & Sí & No & No \\
+Fluoxetina   & Sí & No & No \\
+Lorazepam    & Sí & Sí & Sí \\
+Olanzapina   & Sí & No & No \\
+Quetiapina   & Sí & No & No \\
+Risperidona  & No & Sí & Sí \\
+Sertralina   & No & No & No \\
+Vortioxetina & No & Sí & No \\
+Zolpidem     & No & No & Sí \\
+Zopiclona    & Sí & Sí & No \\
+\bottomrule
+\end{tabular}
+\caption{Diagnóstico de los residuales del modelo de regresión dinámica. Sí indica normalidad cumplida, autocorrelación presente o heterocedasticidad presente.}
+\label{tab:diagnostico_residuales_regresion}
+\end{table}
+
+Como se muestra en la tabla \ref{tab:diagnostico_residuales_regresion}, la estructura ARMA con mínimos cuadrados generalizados no corrigió la autocorrelación, además que múltiples modelos se mostraron como significativamente heterocedásticos, por esta razón no se tomó como estrategia principal para estructurar los residuales. En su lugar, se usaron errores estándar \textbf{Newey-West}, que son robustos ante autocorrelación y heterocedasticidad. A su vez, para trabajar intervalos de predicción también se consideró la aplicación de bootstrap-wild, debido a que permite 
+
+De estos resultados iniciales, se concluye que:
+
+\begin{itemize}
+    \item Seis principios activos superaron la prueba de normalidad: escitalopram, fluoxetina, lorazepam, olanzapina, quetiapina y zopiclona. Los ocho restantes no la superaron.
+    \item Seis principios activos presentaron autocorrelación: clobazam, diazepam, lorazepam, risperidona, vortioxetina y zopiclona. Otros seis presentaron heterocedasticidad: alprazolam, clobazam, clonazepam, lorazepam, risperidona y zolpidem.
+    \item Cuatro principios activos cumplieron los tres supuestos: escitalopram, fluoxetina, olanzapina y quetiapina.
+
+\end{itemize}
+
+Con esto, se procede a revisar el efecto de cada término regresor en el respectivo modelo; a continuación, se presentan las inferencias para cada término de la ecuación \ref{eq:ecuacion_regresion_dinamica}. 
+
+\subsubsection{Indicadora Inicial: Marzo a Agosto 2020)}
+
+Correspondiente al término $\beta_2$, se evalúa el efecto inicial de la pandemia; particularmente un efecto explicativo sobre los meses de confinamiento obligatorio (marzo a agosto de 2020).
+
+% --- Figura 3: Pandemia Fase 1 ---
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/regresion/Pandemia _fase 1_ - base.png}
+    \caption{Impacto durante la fase 1 de la pandemia (modelo de regresion dinámica).}
+    \label{fig:pandemia_fase1}
+\end{figure}
+
+En la figura \ref{fig:pandemia_fase1} se muestran tres principios activos para los cuales se presentó una reducción significativa en consumo durante el período mostrado. Las reducciones fueron de $xd$ para {clobazam}, $xd$ para {olanzapina}, $xd$ para {clonazepam}, y $xd$ para {risperidona}.
+
+\subsubsection{Indicadora Posterior a Septiembre 2020}
+
+Correspondiente al coeficiente $\beta_3$, se explica el efecto en cambio de nivel en consumo de psicofármacos generado por la pandemia en meses posteriores a septiembre de 2020, es decir, desde el que se presentó confinamiento selectivo.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/regresion/Pandemia _fase 2_ - base.png}
+    \caption{Impacto durante la fase 2 de la pandemia en la regresión dinámica: Cambio de nivel en consumo de psicofármacos posterior a septiembre del 2020.}
+    \label{fig:pandemia_fase2}
+\end{figure}
+
+Se concluye, desde el modelo de regresión dinámica, que tres principios activos presentaron una reducción significativa en su consumo. Respectivamente, se presentó una reducción de entre $xd$ para el {escitalopram}, entre $xd$ para la {olanzapina}, , y entre $xd$ para la {sertralina}. A su vez, solamente la fluoxetina muestra un incremento significativo en su consumo, de entre $xd$.
+
+\subsubsection{Cambio de Pendiente Posterior a Septiembre 2020}
+
+Correspondiente al coeficiente $\beta_4$, se evalúa el efecto de crecimiento lineal posterior al mes de septiembre 2020 en es. En la figura \ref{fig:cambio_pendiente} se muestra, para cada principio activo, el cambio de pendiente presentado. 
+
+
+% --- Figura 1: Cambio de pendiente ---
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/regresion/Cambio de pendiente desde el mes 45 _razon mensual_ - base.png}
+    \caption{Cambio de pendiente en la regresión dinámica a partir del mes 45.}
+    \label{fig:cambio_pendiente}
+\end{figure}
+
+Según el modelo, como es mostrado en la figura \ref{fig:cambio_pendiente}, se presentó un incremento significativo en su crecimiento con la \textbf{fluoxetina} entre $xd$. Por otro lado, escritalopram presentó una reducción en su nivel de consumo de entre $xd$, de la misma manera con la olanzapina reduciéndose entre $xd$, y nuevamente la sertralina mostró una reducción de entre $xd$.
+
+
+\subsection{Modelamiento de Serie Contrafactual}
+
+Se realiza una estimación de las series entre los meses enero 2017 y febrero 2020, esto para comparar sus predicciones con las series durante la pandemia. El método de estimación corresponde a ajustar un efecto estacional de la serie por medio de términos de fourier, debido a que se dispone de 38 meses (enero 2017 a febrero 2020) para realizar una estimación contrafactual, lo cual, según (colocar referencia) es una cantidad baja para ajustar un modelo estacional por SARIMA.
+
+
+
+\subsection{ARIMA de Intervención}
+
+Para realizar una validación de los resultados mostrados por el modelo inicial de regresión en \ref{xd}, se ha aplicado un modelamiento 
+
+\subsubsection{Diagnóstico de los Residuales}
+
+Como se observa en la tabla \ref{xd}, los residuales en estos modelos tampoco satisfacen supuestos de normalidad y heterocedasticidad, haciendo que las inferencias sobre las covariables explicativas pierdan validez. Para ello, tanto en intervalos de confianza de predicción e inferencias se aplicó bootstrap wild, el cual está propuesto precisamente para realizar correcciones en este tipo de modelamientos.
+
+\subsubsection{Pulso de Marzo de 2020}
+
+En la figura \ref{fig:pulso_marzo_int} se encuentra el efecto del mismo con su respectiva significancia para cada serie.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/intervencion/Pulso marzo de 2020 _acaparamiento_ - base.png}
+    \caption{Pulso de marzo 2020 (ARIMA, con efecto de intervención tipo \textit{pulse}).}
+    \label{fig:pulso_marzo_int}
+\end{figure}
+
+El alprazolam mostró una reducción significativa de entre $xd$ en su consumo durante marzo y meses posteriores, de la misma manera con fluoxetina y olanzapina reduciéndose cada uno entre $xd$ y $xd$. Por otro lado, la sertralina mostró un incremento significativo de entre $xd$, de la misma manera que la vortioxetina incrementando entre $xd$.
+
+\subsubsection{Indicadora de Demanda Inicial (Marzo a Agosto 2020)}
+
+En la figura  \ref{fig:pandemia_fase1_int} se muestra que todos los psicofármacos con cambios significativos mostraron una reducción en su consumo entre los meses de marzo y agosto de 2020. 
+
+% --- Figura 3: Pandemia Fase 1 ---
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/intervencion/Pandemia _fase 1_ - base.png}
+    \caption{Impacto durante la fase 1 de la pandemia (ARIMA, efecto de intervención tipo \textit{step}).}
+    \label{fig:pandemia_fase1_int}
+\end{figure}
+
+La serie indicó una reducción en todas las series con cambios significativos de nivel posteriores a septiembre de 2022; estas reducciones corresponden a principios activos como alprazolam entre $xd$, clobazam entre $xd$, escitalopram $xd$, risperidona entre $xd$ y sertralina entre $xd$.
+
+\subsubsection{Indicadora Posterior a Septiembre 2020}
+
+Nuevamente, como se muestra en la figura \ref{fig:pandemia_fase2_int}, todos los cambios significativos se presentaron como reducciones, las cuales son alprazolam reduciéndose entre $xd$, risperidona entre $xd$, y sertralina con $xd$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/intervencion/Pandemia _fase 2_ - base.png}
+    \caption{Impacto durante la fase 2 de la pandemia en el (ARIMA, efecto de intervención tipo \textit{step}.}
+    \label{fig:pandemia_fase2_int}
+\end{figure}
+
+
+\subsubsection{Cambio de pendiente Posterior a Septiembre 2020}
+
+En este modelo se identificaron tres cambios significativos de pendiente de consumo postarior al año 2020. Alprazolam, siendo el único incremento significativo de entre $xd$. Por otro lado, se presentaron reducciones para escitalopram entre $xd$ y fluoxetina entre $xd$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos significancia/intervencion/Cambio de pendiente desde el mes 45 _razon mensual_ - base.png}
+    \caption{Cambio de pendiente a partir del mes 45 (ARIMA, con efecto de  intervención tipo \textit{ramp}).}
+    \label{fig:cambio_pendiente_int}
+\end{figure}
+
+\subsection{Comparación de Modelos}
+
+En esta seccion se procede a realizar comparaciones entre la significancia de distintos eventos identificados en  la serie para discutir posteriormente sobre la validez del modelo. 
+
+Para el cambio inicial de nivel generado entre los meses de marzo hasta agosto de 2020; comparando entre las intervalos del modelo de regresión y de intervención (figuras\ref{fig:pandemia_fase1} y \ref{fig:pandemia_fase1_int} respectivamente), se identifica que clobazam y risperidona se mantienen significativas en ambos modelos. En cambio sertralina, escitalopram y alprazolam no muestran cambios significativos de nivel en la regresión dinámica.
+
+Continuando con el efecto posterior a septiembre de 2020, se encontró que de los principios activos que presentaron un cambio significativo de nivel de consumo respecto a meses anteriores en los intervalos \ref{fig:pandemia_fase2}, solamente las moléculas fluoxetina. risperidona y sertralina mostraron una reducción significativa en el modelo de intervención  de la figura\ref{fig:pandemia_fase2_int}. 
+
+Finalizando con el cambio de pendiente de consumo de psicofármacos en meses posteriores a septiembre del 2020, se encuentra que del modelo de regresion mostrado en \ref{fig:cambio_pendiente} solamente escritalopram y fluoxetina se mantienen con un cambio significativo en el modelo de arima con intervención de la figura \ref{fig:cambio_pendiente_int}.
+
+Los resultados, a pesar de señalar una importante cantidad de falsos descubrimientos del modelo de regresión dinámica, mantienen un comportamiento coherente entre las inferencias que cada evento provoca en la serie, ya que ninguno de los eventos mostró una diferencia de incremento o decrecimiento entre ambos modelos para cada serie.
+
+
+\subsection{Validación}
+
+
+
+Para verificar la capacidad predictiva de ambos modelos de regresion dinámica e intervención, se compararon las proyecciones de ambos modelos (bajo un intervalo de confianza para el valor esperado y para la serie respectivamente) con las mediciones de la misma entre los años 2023 y 2025. En la figura \ref{fig:proyecciones_2023_2025} se muestra que varios principios activos mantuvieron el comportamiento de la serie.
+
+En primer lugar, toca enfocarse en el período de desabastecimiento de medicamentos entre los meses de marzo y noviembre del 2023. Se puede verificar, con base a los intervalos de confianza, que durante este fenómeno se presentó una reducción de consumo sostenida durante 3 meses o mas en alprazolam, lorazepam, sertralina, y zolpidem; junto de una reduccion particular en clobazam y colnazepam. Demás series mantuvieron un comportamiento similar al usual.
+
+
+
+Se requiere este enfoque ya que para efectos posteriores a este período de desabastecimiento, parece haber un componente estrcutural de reducción de consumo en series como la del lorazepam,s ertralina o zolpidem, las cuales muestran reducciones notables fuera de este período y que no eran presentes durante los tiempos tomados para la estimación.
+
+Ya revisando los intervalos de confianza, de manera general los modelos están estimando correctamente en bandas de confianza, o en mayor medida realizando sobreestimaciones sobre el consumo.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textit{RMSE}} & \multicolumn{2}{c}{\textit{Cobertura}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+\textit{Principio} & Regresión & ARIMA & Regresión & ARIMA \\
+\midrule
+Alprazolam   & 1.20  & 1.21  & 0.741 & 0.741 \\
+Clobazam     & 0.729 & 0.724 & 0.593 & 0.667 \\
+Clonazepam   & 0.415 & 0.381 & 0.889 & 1.000 \\
+Diazepam     & 2.57  & 2.71  & 0.741 & 0.852 \\
+Escitalopram & 0.268 & 0.271 & 0.741 & 0.926 \\
+Fluoxetina   & 2.01  & 2.01  & 0.074 & 0.074 \\
+Lorazepam    & 1.05  & 1.05  & 0.630 & 0.667 \\
+Olanzapina   & 0.560 & 0.555 & 0.778 & 0.778 \\
+Quetiapina   & 0.166 & 0.164 & 1.000 & 1.000 \\
+Risperidona  & 0.514 & 0.481 & 0.556 & 0.926 \\
+Sertralina   & 0.530 & 0.545 & 0.778 & 0.926 \\
+Vortioxetina & 1.73  & 1.70  & 1.000 & 0.963 \\
+Zolpidem     & 1.23  & 1.22  & 0.778 & 0.815 \\
+Zopiclona    & 0.261 & 0.239 & 1.000 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Métricas de validación por modelo. Regresión corresponde a la regresión dinámica con errores Newey-West. ARIMA corresponde al ARIMA con intervención. No se tomaron en cuenta meses de desabastecimiento, debido a que el evento no es modelado para esta ventana de validación. El RMSE corresponde a la serie en escala logarítmica.}
+\label{tab:validacion_modelos}
+\end{table}
+
+Las sobreestimaciones se presentan para los principios alprazolam, clobazam, fluoxetina, risperidona, y zolpidem; particularmente la fluoxetina muestra un absoluto desfase en todos los meses de 2024 y 2025, de resto las demas series muestran reducciones que podrían ser explicadas por un cambio de estructura o por eventos particulares relacionados a cada medicamento. 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graficos comparacion predicciones/panel proyeccion 2023-2025.png}
+    \caption{Comparación de proyecciones de modelo de regresion dinámica (color verde), modelo de intervención (color anaranjado) y la serie observada. De color azul se muestra la ventana de duración del desabastecimiento.}
+    \label{fig:proyecciones_2023_2025}
+\end{figure}
+
+
+Los modelos que están realizando correctas estimaciones, según las bandas de confianza, corresponden a los principios activos clonazepam, diazepam, escitalopram, olanzapina, quetiapina, vortioxetina y zopiclona; en los cuales ambos intervalos de confianza para la serie y para el valor esperado de la misma (modelo de regresion) 
+
+
+\subsection{Análisis Contrafactual}
+
+En la figura \ref{fig:contrafactual} se muestran las estimaciones por intervalos de confianza para cada principio activo.
+
+
+
+
+
+\section[Discusión]{Discusión}
+
+Para discutir estos resultados en primer lugar se debe realizar una comparación de los mismos con el estado del arte al momento de la redacción del documento. En Prieto (2023) se hace uso de una base de datos proporcionada por IQVIA bajo una revisión del canal institucional y de análisis trimestral; además que se analizan demás moléculas que no se encuentran en esta revisión (trazodona, amitriptilina, o haloperidol) o, como caso contrario, en este estudio sí se revisa el clonazepam.
+
+\subsection{Modelos Considerados y Supuestos}
+
+Ambos modelos considerados, tanto de manera inicial como de validación, cuentan con considerables suposiciones. Empezando por el supuesto de linealidad de parámetros; este supuesto rara vez se cumple, a tal punto que alternativas de preferencia para realizar modelamiento bajo linealidad, como modelos GAM y GAMLSS, muestran posibilidades de suavizamiento de variables predictoras para satisfacer este supuesto. Estas alternativas ceden en parametrización para obtener mejores resultados que un modelo netamente lineal. 
+
+Otra problemática de este modelamiento es la estructura ARMA de los residuales, la cual no se mostró viable como manejo común de los modelos; el motivo detrás de ello es la poca cantidad de datos para realizar estimaciones, 72 datos con una tendencia estacional no tan marcada se muestran insuficientes según [REFERENCIA]. El manejo de errores estándar por Newey-West, a pesar de ser una alternativa común para integrar de robustez, según [REFERENCIA] tiene problemas de subestimación de errores estándar en tamaños de muestra pequeños. Además, esta alternativa no es tan deseable como un modelamiento en el que se captura e interpreta la estructura de los errores. 
+
+Otro supuesto de mucha importancia, relacionado a su vez con los errores estándar, es el supuesto de normaidad de los errores. Si bien las técnicas de bootstrapping permiten sortear esta problemática, su aplicacion correcta se debe manejar de forma cuidadosa. Desde sus bases se asume homocedasticidad y autocorrelación nula; supuestos falsos para las series tomadas en cuenta que dieron lugar a la aplicación de bootstrap wild que implica un esfuerzo computacional considerable (aún cuando bootstrap es precisamente una técnica que exige en esta área).
+
+El supuesto distribucional en estadística suele ser una considerable complicación para la validez de las inferencias. Desde un inicio, al verse la anormalidad de los residuales en los test llevados a cabo se consideró la opción de modelos lineales generalizados, pero estos presentaban varias problemáticas:
+
+\begin{itemize}
+    \item Por definición del modelo, asumiendo efectos multiplicativos de cada evento en pandemia sobre el consumo, sería absolutamente necesario apegarse a funciones de enlace logarítmico. Ellos no estarían funcionando para distribuciones como Gamma o Inversa Gaussiana por el soporte de ambas en $\mathbb{R}^+$.
+    \item De manera inicial se consideró usar la librería \texttt{nlme}, la cual soporta modelamiento de residuales por \texttt{corARMA()}, pero muy pocas series de principios activos pudieron ser brindadas de una estructura de autocorrelación en sus residuales.
+    
+    \item Alternativas mejor equipadas en distribuciones como  \texttt{gamlss} no cuentan con soporte para modelamiento de residuales (aunque su posible sucesor \texttt{gamlss2} podría soportarlos eventualmente). (aunque cuenta con estimación de errores robustos, sin soportar HAC)
+
+    \item la librería \texttt{sandwich} cuenta con un soporte limitado para aplicar Newey-West en objetos de cualquier librería.
+\end{itemize}
+
+Dato lo anterior, aplicar una alternativa de estimación robusta y semiparamétrica de errores estándar e intervalos de predicción se mostró como las mas viable dentro del estudio.
+
+\subsection{Validación}
+
+Se muestra que los modelos de regresion arimax lograron identificar, bajo una confianza de 0.05, una mayor cantidad de efectos significativos para cada evento. Esto podría considerarse esperable ya que la estimación de modelos de intervencion está mejor justificada según [referencia] que para modelos de regresion dinámica. Son estos últimos los que están construidos para conjuntos de datos en los que la autocorrelación es capturada por covariables, además que su poder predictivo no es comparable ante el de las series temporales cuya teoría está desarrollada plenamente con este fin.
+
+\subsection{Limitaciones}
+
+Una limitacion relevante es el registro de información. Como se comentó previamente, la base CUM tenía errores de relevancia que no brindan seguridad sobre los resultados del estudio; valores nulos sin sentido o poca certeza sobre la cantidad de principio activo dentro de cada medicamento dan lugar a que estas investigaciones se deban realizar de manera muy detallada y bajo acompañamiento de profesionales en el área farmaceutica.
+
+Por otro lado, la cantidad de datos disponibles se muestra como insuficiente para identificar la tendencia estacional y general de la serie. Se escogió esta ventana de estimación debido a que no todos los psicofármacos reciben un seguimiento constante desde que son introducidos al mercado. 
+
+La variedad de presentaciones registradas también complica la correcta medición de consumo; ya que incorrectos registros en el INVIMA pueden cambiar la dinámica de la serie durante meses. Un ejemplo llamativo de estos errores de registro es la presencia de medicamentos con una cantidad nula de unidades por presentación, lo cual no corresponde, ante una posible consideración, a un medicamento por placebo, ya que tendría una cantidad nula de principio activo.
+
+De la mano con la poca cantidad de datos, el modelamiento contrafactual presentó importantes limitaciones para su estimación. Con 38 datos se vio mas necesario que con cualquier otra serie aplicar términos de fourier para capturar su estacionalidad. Un modelo SARIMA suele necesitar muchos mas datos que 3 estaciones para marcar su tendencia estacional.
+
+Ante esta cantidad de problemáticas presentadas en modelos paramétricos, se sugiere que para tratar este volumen de información se manejen enfoques mas modernos de predicción como algoritmos bajo boosting, especialmente para marcado de tendencias contrafactuales con posible estacionalidad.
+
+
+\section*{Anexos}
+
+\newpage
+
+
+\subsection{I: Tablas descriptivas de las bases de datos.}
+
+\begin{table*}[!t]
+\caption{Variables de la base SISMED}\label{tab:sismed}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.30\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\toprule
+\textbf{Variable} & \textbf{Descripción} \\
+\midrule
+\textit{CUM} & Código Único de Medicamentos. Identifica la presentación comercial. \\
+\textit{ATC} & Código ATC del principio activo, a cinco niveles (siete caracteres). \\
+\textit{Grupo.\allowbreak ATC} & Código ATC del subgrupo químico, a cuatro niveles (cinco caracteres). \\
+\textit{Nombre.\allowbreak Grupo.\allowbreak ATC} & Nombre del subgrupo químico asociado al código \textit{Grupo.ATC}. \\
+\textit{Descripción.\allowbreak ATC} & Nombre de la sustancia asociada al código \textit{ATC}. \\
+\textit{Principio.\allowbreak Activo} & Sustancia activa del medicamento. \\
+\textit{Concentración} & Cantidad de principio activo por unidad de dosificación. \\
+\textit{Forma.\allowbreak Farmacéutica} & Forma física de presentación del medicamento. \\
+\textit{Producto} & Nombre comercial del producto, con concentración y forma. \\
+\textit{Titular} & Titular del registro sanitario. Reporta las ventas al SISMED. \\
+\textit{Registro.\allowbreak Sanitario} & Número del registro sanitario asignado por el INVIMA. \\
+\textit{Estado.\allowbreak Registro} & Estado del registro sanitario (por ejemplo, vigente, vencido o cancelado). \\
+\textit{Fecha} & Mes de reporte de la venta. El día se fija en 01. \\
+\textit{Valor.\allowbreak Total.\allowbreak Comercial} & Valor total de ventas del mes en el canal comercial, en pesos corrientes. \\
+\textit{Valor.\allowbreak Total.\allowbreak Institucional} & Valor total de ventas del mes en el canal institucional, en pesos corrientes. \\
+\textit{Valor.\allowbreak Total.\allowbreak Comercial.\allowbreak Corregido.\allowbreak Inflación} & Valor total del canal comercial ajustado por inflación. No es un campo oficial del SISMED. \\
+\textit{Valor.\allowbreak Total.\allowbreak Institucional.\allowbreak Corregido.\allowbreak Inflación} & Valor total del canal institucional ajustado por inflación. No es un campo oficial del SISMED. \\
+\textit{Unidades.\allowbreak Comercial} & Unidades vendidas en el mes en el canal comercial. \\
+\textit{Unidades.\allowbreak Institucional} & Unidades vendidas en el mes en el canal institucional. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\caption{Variables de la base CUM (Código Único de Medicamentos vigentes)}\label{tab:cum}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}p{0.65\textwidth}}
+\toprule
+\textbf{Variable} & \textbf{Descripción} \\
+\midrule
+\textit{expediente} & Número de expediente del medicamento. Identifica el trámite del registro sanitario. \\
+\textit{producto} & Nombre comercial del producto, con su concentración y forma. \\
+\textit{titular} & Titular del registro sanitario. \\
+\textit{registrosanitario} & Número del registro sanitario asignado por el INVIMA. \\
+\textit{fechaexpedicion} & Fecha de expedición del registro sanitario. \\
+\textit{fechavencimiento} & Fecha de vencimiento del registro sanitario. Los valores vacíos o 01/01/3000 indican ausencia de fecha de vencimiento. \\
+\textit{estadoregistro} & Estado del registro sanitario (por ejemplo, vigente). \\
+\textit{expedientecum} & Número de expediente que forma la primera parte del CUM (número trazador). \\
+\textit{consecutivocum} & Consecutivo asignado a la presentación comercial. Forma la segunda parte del CUM. \\
+\textit{cantidadcum} & Cantidad de unidades de contenido de la presentación comercial. \\
+\textit{descripcioncomercial} & Descripción de la presentación comercial: empaque, contenido y condición de uso. \\
+\textit{estadocum} & Estado del CUM (activo o inactivo). \\
+\textit{fechaactivo} & Fecha en que el CUM pasó a estado activo. \\
+\textit{fechainactivo} & Fecha en que el CUM pasó a estado inactivo. \\
+\textit{muestramedica} & Indica si la presentación está registrada como muestra médica (Si o No). \\
+\textit{unidad} & Unidad de la presentación comercial (en el \textit{head}, el valor es \textit{U}). \\
+\textit{atc} & Código ATC del principio activo, hasta el quinto nivel. \\
+\textit{descripcionatc} & Nombre de la sustancia asociada al código ATC. \\
+\textit{viaadministracion} & Vía de administración del medicamento (por ejemplo, oral o intravenosa). \\
+\textit{concentracion} & Código del tipo de concentración estandarizada (en el \textit{head}: A, B, C y S). \\
+\textit{principioactivo} & Nombre del principio activo reportado en el registro. \\
+\textit{unidadmedida} & Unidad de medida de la cantidad de principio activo (por ejemplo, mg o g). \\
+\textit{cantidad} & Cantidad de principio activo, expresada en \textit{unidadmedida}. \\
+\textit{unidadreferencia} & Unidad de referencia a la que se asocia la cantidad de principio activo (por ejemplo, tableta o 1 mL). \\
+\textit{formafarmaceutica} & Forma farmacéutica del medicamento. \\
+\textit{nombrerol} & Nombre del establecimiento o razón social que cumple el rol (fabricante o importador). \\
+\textit{tiporol} & Tipo de rol del establecimiento (por ejemplo, fabricante o importador). \\
+\textit{modalidad} & Modalidad de la actividad del rol (por ejemplo, fabricar y vender, o importar y vender). \\
+\textit{IUM} & Identificador Único de Medicamento. Código de trece dígitos: seis del nivel 1, cuatro del nivel 2 y tres del nivel 3. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\begin{table*}[!t]
+\caption{Variables de la base DDD (Dosis Diaria Definida, índice ATC/DDD de la OMS)}\label{tab:ddd}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.72\textwidth}}
+\toprule
+\textbf{Variable} & \textbf{Descripción} \\
+\midrule
+\textit{ATC\_code} & Código ATC de la sustancia, hasta el quinto nivel. \\
+\textit{Name} & Nombre de la sustancia, normalmente su denominación común internacional (DCI). \\
+\textit{DDD} & Dosis diaria definida. Dosis media de mantenimiento por día de un fármaco, usado en su indicación principal en adultos. Se expresa en la unidad de \textit{U}. \\
+\textit{U} & Unidad en que se expresa la \textit{DDD} (g, mg, mcg, U, TU, MU, mmol o ml). \\
+\textit{Adm\_R} & Vía de administración a la que corresponde la \textit{DDD} (por ejemplo, O: oral; P: parenteral; R: rectal). \\
+\textit{Note} & Nota de la OMS sobre la \textit{DDD}. Aclara la forma de uso o la presentación a la que aplica. Aparece vacía en las filas del \textit{head}. \\
+\textit{Consulta} & Código ATC usado para consultar la base (por ejemplo, N06AA). No es un campo de la OMS. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Graficos Diagnósticos}
+
+
+
+\subsection{Graficos de Predicciones Comparativas}
+
+\subsection{Graficaciones para Modelos de Regresión Dinámica}
+
+\subsection{Graficaciones para Diagnóstico de Modelos de Regresión Dinámica}
+
+\subsection{Graficaciones para Modelos Contrafactuales}
+
+\subsection{Graficaciones para Modelos ARIMA con Intervención}
+
+\newpage
+
+\section{Referencias}
+
+\begin{enumerate}
+  \item WHO Collaborating Centre for Drug Statistics Methodology. (2026).
+  \emph{ATC/DDD Index}. Norwegian Institute of Public Health.
+  Recuperado el 25 de octubre de 2026, de
+  \url{https://atcddd.fhi.no/atc_ddd_index/}
+
+  \item WHO Collaborating Centre for Drug Statistics Methodology. (2026). Guidelines for ATC classification and DDD assignment 2026. 
+  \url{https://www.whocc.no/atc_ddd_index/_and_guidelines/guidelines}
+
+  -\item Wagner, A. K., Soumerai, S. B., Zhang, F., \& Ross-Degnan, D. (2002). Segmented regression analysis of interrupted time series studies in medication use research. \textit{Journal of Clinical Pharmacy and Therapeutics, 27}(4), 299--309. \url{https://doi.org/10.1046/j.1365-2710.2002.00430.x}
+
+  \item Departamento Administrativo Nacional de Estadística. (s. f.).
+  \emph{Proyecciones de población}.
+  Recuperado el 25 de octubre de 2026, de
+  \url{https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion}
+
+  \item Instituto Nacional de Vigilancia de Medicamentos y Alimentos. (s. f.).
+  \emph{Código único de medicamentos vigentes} [Conjunto de datos].
+  Datos Abiertos Colombia. Recuperado el 25 de octubre de 2026, de
+  \url{https://www.datos.gov.co/Salud-y-Protecci-n-Social/C-DIGO-NICO-DE-MEDICAMENTOS-VIGENTES/i7cb-raxc/about_data}
+
+  \item Del Castillo, L. C., \& Osorio, L. (2026). Efecto de la pandemia COVID-19 en la dispensación ambulatoria de algunos antibióticos por parte de un gestor farmacéutico en una ciudad de Colombia. \textit{Infectio, 30}(2), 157--166. \url{https://mail.revistainfectio.org/ojs_files_infectio_demo/journals/1/articles/1290/6a308d74cf02f.pdf}
+
+  \item Castro Espinosa, J., \& Molineros Gallón, L. F. (2016). Consumo de antibióticos a partir de las ventas en droguerías en Santiago de Cali, Colombia. \textit{Revista Cubana de Farmacia, 50}(1), 68--84. \url{https://www.medigraphic.com/pdfs/revcubfar/rcf-2016/rcf161g.pdf}
+
+  \item Gasparrini, A. (2017). \textit{2017\_lopezbernal\_IJE\_codedata: A tutorial on interrupted time series regression for the evaluation of public health interventions} [Parte de código fuente para modelo de regresion]. GitHub. \url{https://github.com/gasparrini/2017_lopezbernal_IJE_codedata}
+
+  \item Prieto Castillo, A. M. (2023). \textit{Impacto antes y durante la pandemia COVID-19 en la tendencia de consumo para psicofármacos en Colombia: un análisis de series de tiempos interrumpidas} [Tesis de maestría, Universidad Nacional de Colombia]. Repositorio Institucional UNAL. \url{https://repositorio.unal.edu.co/handle/unal/85308}
+
+  \item Schaffer, A. L., Dobbins, T. A., \& Pearson, S.-A. (2021). Interrupted time series analysis using autoregressive integrated moving average (ARIMA) models: A guide for evaluating large-scale health interventions. \textit{BMC Medical Research Methodology, 21}, Article 58. \url{https://doi.org/10.1186/s12874-021-01235-8}
+
+% --------------- marco teórico -------------
+% series temporales
+
+  \item Wei, W. W. S. (2006). \textit{Time Series Analysis: Univariate and Multivariate Methods} (2.\textsuperscript{a} ed.). Pearson Addison Wesley, Boston.
+
+  \item Montgomery, D. C., Jennings, C. L. y Kulahci, M. (2015). \textit{Introduction to Time Series Analysis and Forecasting} (2.\textsuperscript{a} ed.). Wiley, Hoboken.
+
+% regresion dinamica: recomendaciones metodologicas
+
+  \item Wagner, A. K., Soumerai, S. B., Zhang, F., \& Ross-Degnan, D. (2002). Segmented regression analysis of interrupted time series studies in medication use research. \textit{Journal of Clinical Pharmacy and Therapeutics, 27}(4), 299--309. \url{https://doi.org/10.1046/j.1365-2710.2002.00430.x}
+
+% Estimador sandwich: NW
+   \item Cottrell, A., \& Lucchetti, R. (2026). \textit{Gretl user's guide: Gnu regression, econometrics and time-series library}. \url{https://gretl.sourceforge.net/gretl-help/gretl-guide.pdf}
+
+% ministerio de salud (BASE SISMED)
+   \item Comisión Nacional de Precios de Medicamentos y Dispositivos Médicos. (2018). \textit{Circular 06 de 2018}. Ministerio de Salud y Protección Social. \url{https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/DIJ/circular-06-de-2018-cpmdm.pdf}
+
+% -------------------------------------------------------------------------------------
+% --------------------------- BASES DE DATOS (DOCUMENTACIÓN) --------------------------
+% -------------------------------------------------------------------------------------
+
+% documentación SISMED
+
+  % Variables: CUM, Producto, Registro.Sanitario, Valor.Total.*, Unidades.* (definiciones del cubo SISMED)
+  \item Ministerio de Salud y Protección Social. \textit{Capacitación del cubo SISMED}. \url{https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/VS/MET/cubo-sismed-capacitacion.pdf}
+
+  % Variables: Estado.Registro, Unidades.* (unidad de facturación), Valor.Total.* (valor total y unidades bonificadas)
+  \item Ministerio de Salud y Protección Social. \textit{ABECÉ Circular 06 de 2018 -- SISMED}. \url{https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/VS/MET/abece-circular-06-2018-sismed.pdf}
+
+  % Variables: Estado.Registro (actualización con registros sanitarios del INVIMA)
+  \item Ministerio de Salud y Protección Social. \textit{ABECÉ SISMED}. \url{https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/VS/MET/abece-sismed.pdf}
+
+  % Variables: Valor.Total.Comercial, Valor.Total.Institucional, Unidades.Comercial, Unidades.Institucional (definición de canal)
+  \item Ministerio de Salud y Protección Social. \textit{Termómetro de precios de medicamentos}. \url{https://minsalud.gov.co/salud/medicamentos-y-tecnologias/Paginas/termometro-de-precios.aspx}
+
+  % Variables: Valor.Total.Comercial, Valor.Total.Institucional (canal institucional: recursos públicos; canal comercial: recursos privados; pesos corrientes)
+  \item Ministerio de Salud y Protección Social. \textit{Boletín SISMED No. 1 (2018)}. \url{https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/VS/MET/Boletin-sismed-f06-08-2018.pdf}
+
+  % Variables: Fecha (reporte mensual desde la Circular 17 de 2023; antes trimestral)
+  \item Comisión Nacional de Precios de Medicamentos y Dispositivos Médicos. \textit{Circular 17 de 2023}. \url{https://normograma.invima.gov.co/normograma/compilacion/docs/circular_cnpmd_0017_2023.htm}
+
+  % Variables: Fecha, CUM (estructura del archivo de ventas por mes, canal y CUM)
+  \item Ministerio de Salud y Protección Social. \textit{Ejemplo de estructura del reporte SISMED}. \url{https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/VS/MET/ejemplo-estructura-reporte-sismed.pdf}
+
+  % Variables: Titular (oferente = titular del registro sanitario que reporta ventas)
+  \item Universidad Nacional de Colombia. \textit{Análisis de desabastecidos: cuarto informe final}. \url{https://www.valoraanalitik.com/wp-content/uploads/2023/03/Desabastecidos_Cuarto_Informe_Final-Universidad-Nacional.pdf}
+
+% documentación CUM 
+   
+  % Variables: expediente, expedientecum, consecutivocum (CUM = número trazador + consecutivo; definición legal del CUM)
+  \item Ministerio de la Protección Social. \textit{Resolución 255 de 2007}, por la cual se adopta el Código Único Nacional de Medicamentos. \url{https://normograma.invima.gov.co/compilacion/docs/resolucion_minproteccion_0255_2007.htm}
+
+  % Variables: atc, descripcionatc, muestramedica (condición de muestra médica en el listado CUM del INVIMA)
+  \item Comisión Nacional de Precios de Medicamentos y Dispositivos Médicos. \textit{Circular 06 de 2018}. \url{https://normograma.supersalud.gov.co/compilacion/docs/circular_cnpmd_0006_2018.htm}
+
+  % Variables: IUM (estructura de trece dígitos y niveles)
+  \item Ministerio de Salud y Protección Social. \textit{ABC del Estándar de Datos de Medicamentos}. \url{https://www.saludcapital.gov.co/CTDLab/Publicaciones/2016/ABC_Estandar_Medicamentos.pdf}
+
+  % Variables: IUM, concentracion, unidadmedida, cantidad, unidadreferencia, formafarmaceutica, viaadministracion, muestramedica, nombrerol, tiporol (atributos del estándar de datos)
+  \item INVIMA. \textit{Autorización de comercialización y registros}. \url{https://invima.gov.co/productos-vigilados/medicamentos-y-productos-biologicos/autorizacion-de-comercializacion-registros}
+
+  % Variables: IUM (niveles MDC, MCO y MPC; asignación por el INVIMA)
+  \item INVIMA. \textit{Instructivo para la solicitud del IUM en el aplicativo SIDAM} (2024). \url{https://www.invima.gov.co/biblioteca/preview/90884}
+
+  % Variables: CUM completo, fuente de los datos (conjunto de datos abiertos publicado por el INVIMA)
+  \item INVIMA. \textit{Código Único de Medicamentos Vigentes}. Portal de Datos Abiertos de Colombia. \url{https://www.datos.gov.co/Salud-y-Protecci-n-Social/C-DIGO-NICO-DE-MEDICAMENTOS-VIGENTES/i7cb-raxc}
+
+% documentación DDD
+
+  % Variables: ATC_code, Name, DDD, U, Adm_R, Note (estructura del índice y definición de "Name")
+  \item WHO Collaborating Centre for Drug Statistics Methodology. \textit{ATC/DDD Index 2026}. \url{https://atcddd.fhi.no/atc_ddd_index/}
+
+  % Variables: U, Adm_R (lista de abreviaturas de unidades y vías de administración)
+  \item WHO Collaborating Centre for Drug Statistics Methodology. \textit{List of abbreviations}. \url{https://www.whocc.no/atc_ddd_alterations__cumulative/ddd_alterations/abbrevations}
+
+  % Variables: DDD (definición; una DDD por código ATC y vía de administración)
+  \item WHO Collaborating Centre for Drug Statistics Methodology. \textit{DDD: Definition and general considerations}. \url{https://atcddd.fhi.no/ddd/}
+
+  % Variables: DDD (la DDD es una unidad de medida y no la dosis prescrita)
+  \item World Health Organization. \textit{Defined Daily Dose (DDD)}, ATC/DDD Toolkit. \url{https://www.who.int/tools/atc-ddd-toolkit/about-ddd}
+
+  % Variables: Note (ejemplo de notas por forma de dosificación, como Inhal.aerosol)
+  \item WHO Collaborating Centre for Drug Statistics Methodology. \textit{ATC/DDD Index 2026: R03AC}. \url{https://atcddd.fhi.no/atc_ddd_index/?code=R03AC}
+
+  \item Park, S. Y. (2023). Zero imputation methods for log-transformation of independent variables. Journal of The Korean Data Analysis Society, *25*(1), 79–90. \url{https://doi.org/10.37727/jkdas.2022.25.1.79}
+% referencia de repositorios de github soportados para el modelamiento 
+    \item \textbf{Regresión segmentada para series interrumpidas.} Código en R y datos del tutorial de Lopez Bernal, Cummins y Gasparrini (2017): \url{https://github.com/gasparrini/2017_lopezbernal_IJE_codedata}
+  \item \textbf{Errores estándar Newey-West (HAC).} Paquete \texttt{sandwich}, función \texttt{NeweyWest}: \url{https://github.com/cran/sandwich}
+  \item \textbf{Pruebas sobre la regresión (Durbin-Watson, Breusch-Godfrey, Breusch-Pagan, Goldfeld-Quandt, RESET) e inferencia con covarianza robusta.} Paquete \texttt{lmtest}, funciones \texttt{coeftest} y \texttt{coefci}: \url{https://github.com/cran/lmtest}
+  \item \textbf{Pruebas de heterocedasticidad (White, Goldfeld-Quandt y otras).} Paquete \texttt{skedastic}: \url{https://github.com/tjfarrar/skedastic}
+  \item \textbf{Factor de inflación de varianza (VIF).} Paquete \texttt{car}: \url{https://github.com/cran/car}
+  \item \textbf{Pruebas de normalidad (Anderson-Darling, Lilliefors).} Paquete \texttt{nortest}: \url{https://github.com/cran/nortest}
+  \item \textbf{Jarque-Bera, KPSS y Dickey-Fuller aumentada; bootstrap por bloques y estacionario.} Paquete \texttt{tseries}, funciones \texttt{jarque.bera.test}, \texttt{kpss.test}, \texttt{adf.test} y \texttt{tsbootstrap}: \url{https://github.com/cran/tseries}
+  \item \textbf{Selección automática ARIMA, términos de Fourier, simulación y pronóstico.} Paquete \texttt{forecast}, funciones \texttt{auto.arima}, \texttt{Arima}, \texttt{fourier}, \texttt{simulate} y \texttt{forecast}: \url{https://github.com/robjhyndman/forecast}
+  \item \textbf{Validación por origen móvil y modelos con estacionalidad de Fourier.} Datos y código del libro \emph{Forecasting: Principles and Practice} (3.\textsuperscript{a} ed.): \url{https://github.com/robjhyndman/fpp3}
+  \item \textbf{Bootstrap por bloques, bootstrap basado en el modelo e intervalos bootstrap-t.} Paquete \texttt{boot}, funciones \texttt{tsboot} y \texttt{boot.ci}: \url{https://github.com/cran/boot}
+  \item \textbf{Wild bootstrap, sieve wild bootstrap y wild bootstrap dependiente para series de tiempo.} Paquete \texttt{bootUR}: \url{https://github.com/smeekes/bootUR}
+  \item \textbf{Wild bootstrap para regresión lineal (multiplicadores Rademacher, Mammen y otros).} Paquete \texttt{fwildclusterboot}: \url{https://github.com/s3alfisc/fwildclusterboot}
+  \item Departamento Administrativo Nacional de Estadística (DANE), Dirección de Censos y Demografía. (2008, julio). \textit{Metodología estimaciones y proyecciones de población, por área, sexo y edad para los dominios de la Gran Encuesta Integrada de Hogares (2000--2009)}. Bogotá, Colombia: DANE. Recuperado el 29 de noviembre de 2026, de \url{https://www.dane.gov.co/files/investigaciones/fichas/empleo/metodologia_proyeccion_dominios_ech.pdf}
+  \item Osorio Quintero, F., y Pardo Ortega, M. (2025, 21 de abril). Más canas, menos cunas. \textit{Informe semanal}, Dirección Ejecutiva de Investigaciones Económicas, Corficolombiana S.A. Recuperado el 29 de noviembre de 2026, de \url{https://investigaciones.corfi.com/documents/38211/0/240421-F.pdf/b1cd8c28-a478-a622-2947-a4dcee24132a}
+
+  \item Departamento Administrativo Nacional de Estadística (DANE). (2022). \textit{Exceso de mortalidad por COVID-19} (Informes de Estadística Sociodemográfica Aplicada, No. 19). DANE. ISSN 2805-6345. Recuperado el 29 de noviembre de 2026, de \url{https://www.dane.gov.co/files/investigaciones/poblacion/informes-estadisticas-sociodemograficas/2022-12-01-exceso-mortalidad-por-covid19.pdf}
+
+  \item Li, L., Cuerden, M. S., Liu, B., Shariff, S., Jain, A. K., \& Mazumdar, M. (2021). Three Statistical Approaches for Assessment of Intervention Effects: A Primer for Practitioners. \textit{Risk Management and Healthcare Policy}, \textit{14}, 757--770. https://doi.org/10.2147/RMHP.S242987
+  \item Avuglah, R. K., Adu-Poku, K. A., \& Harris, E. (2020). Practical Minimum Sample Size for Road Crash Time-Series Prediction Models. \textit{Advances in Civil Engineering}, \textit{2020}, Article 6672612. https://doi.org/10.1155/2020/6672612
+  
+\end{enumerate}
+
+\end{document}
