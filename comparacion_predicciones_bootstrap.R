@@ -109,7 +109,7 @@ columnas_pr = c("principio", "metodo", "indice", "fecha", "observado", "predicci
                 "n_boot", "dentro_ic")
 
 proy_boot = bind_rows(reg$proy_boot_reg[, columnas_pr],
-                      its$proy_boot_its[, columnas_pr]) %>%pre
+                      its$proy_boot_its[, columnas_pr]) %>%
   filter(principio %in% lista_principio, indice > n_base, indice <= n_fin) %>%
   mutate(metodo    = factor(metodo, levels = metodos[1:2]),
          principio = factor(principio, levels = lista_principio))

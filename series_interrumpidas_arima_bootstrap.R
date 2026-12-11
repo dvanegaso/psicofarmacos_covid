@@ -59,7 +59,7 @@ arma_estacional   = TRUE       # con fourier: permite AR / MA estacional (P, Q <
 T_pre_cf  = 38    # el contrafactual se reporta desde el mes siguiente (marzo de 2020), como en auto.arima
 B_boot    = 1999  # replicas bootstrap (cada una reajusta un Arima con el orden fijo); p-valor minimo ~ 0.001
 semilla   = 2026
-n_nucleos = nucleos_disponibles()  # nucleos en paralelo (todos menos uno; 1 = secuencial)
+n_nucleos = 4  # nucleos en paralelo (todos menos uno; 1 = secuencial)
 esquema_boot  = "wild"        # "wild" (heterocedasticidad) o "iid" (remuestreo independiente de innovaciones)
 multiplicador = "rademacher"  # "rademacher" o "mammen" (residuales asimetricos)
 p_lb_dep      = 0.05          # si Ljung-Box(24) de los residuales < p_lb_dep se usa wild dependiente
