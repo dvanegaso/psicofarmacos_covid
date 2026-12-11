@@ -60,7 +60,7 @@ candidatos = c("fourier")  # forzado a fourier (xreg + errores ARMA), como los o
 #   IC de prediccion   (pred_li, pred_ls): parametros e innovaciones futuras
 B_boot    = 1999  # replicas bootstrap (cada una reajusta un Arima con el orden fijo); p-valor minimo 2/(B+1)
 semilla   = 2026
-n_nucleos = nucleos_disponibles()  # nucleos en paralelo (todos menos uno; 1 = secuencial)
+n_nucleos = 4                 # nucleos en paralelo (todos menos uno; 1 = secuencial)
 esquema_boot  = "wild_dep"    # wild bootstrap dependiente; "wild" o "iid" como alternativas
 multiplicador = "rademacher"  # "rademacher" o "mammen" (residuales asimetricos)
 l_wild_dep    = NULL          # ancho de la ventana del wild dependiente; NULL usa n^(1/3)
